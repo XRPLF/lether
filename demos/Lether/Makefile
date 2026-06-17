@@ -3,7 +3,7 @@
 LAZER_DIR = ../..
 
 LIBS = $(LAZER_DIR)/liblazer.a -lmpfr -lgmp -lm ../../third_party/hexl-development/build/hexl/lib/libhexl.a -lstdc++ #XXX
-CFLAGS = -Wall -Wextra -Wshadow -Wundef -O3 -g
+CFLAGS = -Wall -Wextra -Wshadow -Wundef -Wno-unused-variable -O3 -g
 
 all: Lether-demo
 

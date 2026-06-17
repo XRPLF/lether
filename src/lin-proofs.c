@@ -4,13 +4,9 @@
 
 #include "../demos/Lether/params.h"
 #include "../demos/Lether/data.h"
-// extern const int num_rec;
-// extern const int num_m;
-// extern const int num_n;
 extern polymat_t barC;
 extern polyvec_t bar_ct, delat_h, delat_m;
 extern poly_t sf_elem;
-
 
 
 #if DEBUGINFO == DEBUGINFO_ENABLED
@@ -37,7 +33,6 @@ extern poly_t sf_elem;
 #define DEBUG_STOP() (void)0
 #endif
 
-// XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 static inline void __expand_R_i (int8_t *Ri, unsigned int ncols,
                                  unsigned int i, const uint8_t cseed[32]);
 static inline void __expand_Rprime_i (int8_t *Rprimei, unsigned int ncols,
@@ -271,7 +266,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
 #endif
   const unsigned int Z = params->Z;
   const unsigned int m1 = tbox->m1 - Z;
-  printf("m1 = %d\n", m1); 
   const unsigned int m2 = tbox->m2;
   const unsigned int l = tbox->l;
   const unsigned int kmsis = tbox->kmsis;
@@ -282,8 +276,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   const unsigned int bit_index = add_param->bit_index;
   const unsigned int mes_index = add_param->mes_index;
   const unsigned int mp_index = add_param->mp_index;
-  printf("nprime = %d\n", params->nprime);
-  printf("nRec = %d\n", nRec);
   const unsigned int nprime = params->nprime - nRec;
   const unsigned int nex = params->nex;
   const unsigned int nbin = params->nbin;
@@ -404,8 +396,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   STOPWATCH_STOP (stopwatch_lnp_tbox_prove_z34);
   memcpy (hash0, hash, 32); // save this level of FS hash for later
 
-  printf("finish __lnp_tbox_compute_z345\n");
-
   if(nprime > 0){
     polymat_t tmp_Ds;
     polyvec_t tmp_u;
@@ -459,7 +449,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
 
   polymat_get_submat (Bextprime, Bprime, quad_eval->l, 0, lambda / 2,
                       m2 - kmsis, 1, 1);
-  // printf("##################### 3\n");
   /* s = (<s1>,<v>,<m>,<y3>,<y4>,<beta>) */
   DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "construct s");
 
@@ -468,7 +457,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   polyvec_set (subv, s1);
   polyvec_auto (subv_auto, s1);
 
-  // printf("##################### 3.1\n");
 
   if (l > 0)
     {
@@ -478,9 +466,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
       polyvec_set (subv, subv2);
       polyvec_auto (subv_auto, subv2);
     }
-  
-
-  // XXX 
   unsigned int tloff;
   if (add_ARP > 0)
     tloff = 256 / d + 1;
@@ -1032,8 +1017,6 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   polyvec_set (subv, subv2);
   polyvec_auto (subv_auto, subv2);
 
-  // printf ("s:\n");
-  // polyvec_dump (s);
 
   for (i = 0; i < lambda / 2; i++)
     ___check_coeff0 (R2prime_sz[i], r1prime_sz[i], r0prime_sz[i], s, 2);
@@ -1212,7 +1195,6 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
 
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_ENTRY, "%s", __func__);
   STOPWATCH_START (stopwatch_lnp_tbox_verify, "_lnp_tbox_verify");
-  // printf("tbox_verify begin\n");
   {
     const unsigned int m1 = quad_eval->m1;
     const unsigned int l = quad_eval->l;
@@ -1598,7 +1580,6 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
 
   /* check if h's coeffs 0 and d/2 are zero. */
   b = 0;
-  // polyvec_dump(h);
   for (i = 0; i < lambda / 2; i++)
     {
       poly = polyvec_get_elem (h, i);
@@ -1952,8 +1933,6 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
       polyvec_get_subvec (ty3, tB, l + loff, 256 / d, 1);
       polymat_get_submat (By3, Bprime, l + loff, 0, 256 / d, m2 - kmsis, 1, 1);
 
-      // printf ("upsilon:\n");
-      // polyvec_dump (upsilon);
 
       polyvec_set_coeffvec2 (s3, s3coeffs);
       polyvec_set_coeffvec2 (y3, y3coeffs);
@@ -2029,8 +2008,6 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
         }
 
       loff += 256 / d;
-      // printf("s3:\n");
-      // polyvec_dump(s3);
     }
   /* s4 */
   if (nprime > 0)
@@ -2162,7 +2139,6 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
           /* beta3  */
           beta3 = (rbits & (1 << (8 - nrbits))) >> (8 - nrbits);
           beta3 = 1 - 2 * beta3; /* {0,1} -> {1,-1} */
-          // printf ("beta3 %d\n", beta3);
           nrbits -= 1;
         }
 
@@ -2592,7 +2568,7 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
   uint8_t cseed[32]; /* seed for challenge */
   int b = 0;
 
-  memset (out, 0, CEIL (256 * 2 * log2q + d * log2q, 8) + 1); // XXX
+  memset (out, 0, CEIL (256 * 2 * log2q + d * log2q, 8) + 1);
 
   loff = 0;
   if (nex > 0)
@@ -2642,10 +2618,6 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
     {
       polyvec_fromcrt (z4);
       polyvec_l2sqr (l2sqr, z4);
-      printf("l2sqr: ");
-      int_dump(l2sqr);
-      printf("Bz4: ");
-      int_dump(params->Bz4);
       if (int_gt (l2sqr, params->Bz4)){
         printf("************ error-z 3.2\n");
         // goto ret;
@@ -2655,10 +2627,6 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
     {  
       polyvec_fromcrt (z5);
       polyvec_l2sqr (l2sqr, z5);
-      printf("l2sqr: ");
-      int_dump(l2sqr);
-      printf("Bz5: ");
-      int_dump(add_param->Bz5);
       if (int_gt (l2sqr, add_param->Bz5)){
         printf("************ error-z 3.3\n");
         // goto ret;
@@ -3227,8 +3195,6 @@ ___schwartz_zippel_accumulate_beta4 (
       for (j = 0; j < lambda / 2; j++)
         {
           int_mul (v, Rq->inv2, intvec_get_elem (V, (i - 1) * lambda + 2 * j));
-          // printf("v:\n");
-          // int_dump(v);
           if (i < d / 2)
             {
               int_mod (coeffb, v, q);
@@ -3246,8 +3212,6 @@ ___schwartz_zippel_accumulate_beta4 (
 
           ___schwartz_zippel_accumulate_ (R2i[j], r1i[j], r0i[j], NULL, r1tptr,
                                           NULL, 1, u0, u1, t0, t1);
-          // printf("r1i:\n");
-          // spolyvec_dump(r1i[j]);
           int_mul (v, Rq->inv2,
                    intvec_get_elem (V, (i - 1) * lambda + 2 * j + 1));
           if (i < d / 2)
@@ -3337,8 +3301,6 @@ ___schwartz_zippel_accumulate_beta5 (
       for (j = 0; j < lambda / 2; j++)
         {
           int_mul (v, Rq->inv2, intvec_get_elem (V, (i - 1) * lambda + 2 * j));
-          // printf("v:\n");
-          // int_dump(v);
           if (i < d / 2)
             {
               int_mod (coeffb, v, q);
@@ -3356,8 +3318,6 @@ ___schwartz_zippel_accumulate_beta5 (
 
           ___schwartz_zippel_accumulate_ (R2i[j], r1i[j], r0i[j], NULL, r1tptr,
                                           NULL, 1, u0, u1, t0, t1);
-          // printf("r1i:\n");
-          // spolyvec_dump(r1i[j]);
           int_mul (v, Rq->inv2,
                    intvec_get_elem (V, (i - 1) * lambda + 2 * j + 1));
           if (i < d / 2)
@@ -3430,7 +3390,6 @@ ___schwartz_zippel_accumulate_bits (
   // d-1 eval eqs in beta,o(beta), for i=1,...,d-1:
   // prove const coeff of X^i * beta3 = 0 -> x^i*beta + i2*x^i*o(beta) = 0
   // terms: R2: 0, r1: 2, r0: 0 | * (d-1)
-  // printf("bit_length = %d \n", bit_length);
 
   for (k = 0; k < lambda2; k++)
   {
@@ -3924,14 +3883,11 @@ ___schwartz_zippel_accumulate_range (
   r1t->sorted = 0;
 
   /* o(bin(Bi^2))*upsiloni */
-  // printf("bin_m_index = %d \n", bin_m_index);
   for(i = 0; i < length_m; i++)
   {
     poly = spolyvec_insert_elem (r1t, 2 * (bin_m_index) + 2*i);
     poly_set_zero(poly);
-    // printf("############### 7.1.%d\n", i);
     int64_t power2 = 1U << i;
-    // printf("power2 = %ld \n", power2);
     if(i < length_m - 1)
     {
       for (j = 0; j < balance_range; j++)
@@ -4062,8 +4018,6 @@ ___schwartz_zippel_accumulate_z4 (
   // then vR*Ds, vR*Dm, vR*u
 
   // intmat_set_zero(vR);
-  // printf("sch-z4-VR:\n");
-  // intmat_dump(vR);
 
   for (i = 0; i < loff4; i++)
     {
@@ -4186,9 +4140,7 @@ ___schwartz_zippel_accumulate_z4 (
         RPRIME[i * (nprime * d) + j] = Rprimei[j];
     }
   intmat_set_i32 (Rprime, RPRIME);
-  //intmat_dump (V);
   intmat_dump (Rprime);
-  //intmat_dump (vR);
 #endif
 
   // mul by 1/2 mod q here already
@@ -4452,8 +4404,6 @@ ___schwartz_zippel_accumulate_z5 (
   // then vR*Ds, vR*Dm, vR*u
   
   // intmat_set_zero(vR);
-  // printf("sch-z4-VR:\n");
-  // intmat_dump(vR);
 
   for (i = 0; i < loff4; i++)
     {
@@ -4502,11 +4452,6 @@ ___schwartz_zippel_accumulate_z5 (
                 }
             }
         }
-              // printf("!!!!!!!!!!!!!!! sch-Rprimer in z5:\n");
-              // for (int i =0; i < nprime * d ;i++){
-              //   printf("%d", Rprimei[i]);
-              // }
-              // printf("\n");
 
       for (k = 0; k < lambda; k++)
         {
@@ -4581,9 +4526,7 @@ ___schwartz_zippel_accumulate_z5 (
         RPRIME[i * (nprime * d) + j] = Rprimei[j];
     }
   intmat_set_i32 (Rprime, RPRIME);
-  //intmat_dump (V);
   intmat_dump (Rprime);
-  //intmat_dump (vR);
 #endif
 
   // mul by 1/2 mod q here already
@@ -4951,8 +4894,6 @@ ___schwartz_zippel_accumulate_z3 (
     }
   intmat_set_i32 (Rprime, RPRIME);
   intmat_dump (Rprime);
-  //intmat_dump (V);
-  //intmat_dump (vR);
 #endif
 
   for (k = 0; k < lambda; k++)
@@ -5069,8 +5010,6 @@ ___schwartz_zippel_accumulate_z3 (
       off += ni[i];
     }
 
-  // printf ("vRPs:\n");
-  // polymat_dump (vRPs);
 
   for (k = 0; k < lambda; k++)
     {
@@ -5118,7 +5057,6 @@ ___schwartz_zippel_accumulate_z3 (
                 }
             }
         }
-// XXX
 #ifdef XXX
       for (i = 0; i < m1; i++)
         {
@@ -5232,8 +5170,6 @@ ___schwartz_zippel_accumulate_z3 (
       int_set (coeff1, tmp0);
       int_set (coeff2, tmp0);
 
-      // printf ("r1:\n");
-      // spolyvec_dump (r1t);
 
       r1t->sorted = 1;
 
@@ -5248,8 +5184,6 @@ ___schwartz_zippel_accumulate_z3 (
       int_neg_self (coeff1);
       int_redc (coeff1, coeff1, q);
 
-      // printf ("r0:\n");
-      // poly_dump (r0t);
 
 #if 1
       if (k % 2 == 0)
@@ -5421,11 +5355,8 @@ _lnp_prover_init (_lnp_prover_state_t state, const uint8_t ppseed[32],
   __lnp_init (state->state, ppseed, params);
 
   polyvec_alloc (state->s1, Rq, tbox->m1);
-  // printf("prover_init: m1 = %d\n", tbox->m1);
   polyvec_alloc (state->s2, Rq, tbox->m2);
-  // printf("prover_init: m2 = %d\n", tbox->m2);
   polyvec_alloc (state->m, Rq, tbox->l + tbox->lext);
-  // printf("prover_init: m = %d\n", tbox->l + tbox->lext);
 
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_RETURN, "%s end", __func__);
 }
@@ -5753,7 +5684,6 @@ lnp_tbox_decproof (size_t *len, const uint8_t *in, polyvec_t tA1, polyvec_t tB,
     goto ret;
   }
 
-  // printf("############### 2\n");
   rc = coder_dec_urandom3 (cstate, h, q, log2q);
   if (rc != 0){
     printf("**************** error 1.2 \n");
@@ -5961,8 +5891,6 @@ _lin_prover_prove (lin_prover_state_t state__, uint8_t *proof, size_t *len,
 #if ASSERT == ASSERT_ENABLED
   __verify_statement (state_);
 #endif
-  // printf("before generate proof, u:\n");
-  // polyvec_dump(state->u);
   /*
    * expand prover randomness to obtain seeds
    * for the protocol and the subprotocol.
@@ -5998,17 +5926,12 @@ _lin_prover_prove (lin_prover_state_t state__, uint8_t *proof, size_t *len,
                    linparam->Ps_nrows, state->Ds, state->Dm, state->u,
                    seedsubproto, params, add_param);
   
-  printf("_lnp_tbox_prove finish\n");
-
   /* encode commitment and proof */
   lnp_tbox_encproof (proof, &prooflen, state->tA1, state->tB, state->h,
                      state->c, state->z1, state->z21, state->hint, state->z3,
                      state->z4, state->z5, params, add_param);
   if (len != NULL)
     *len = prooflen;
-
-  // STOPWATCH_STOP (stopwatch_lnp_prover_prove);
-  // DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_RETURN, "%s end", __func__);
 }
 
 static int
@@ -6217,14 +6140,10 @@ _lin_set_statement_t (_lin_state_t state, polyvec_t t)
       if (t->ring->d == 64 || t->ring->d == 128)
         polyvec_fromcrt (t);
 
-      // printf("set statement t: \n");
-      // polyvec_dump (t);
       lin_toisoring (NULL, state->u, NULL, t);
       // polyvec_scale (state->u, state->params->pinv, state->u);
       polyvec_mod (state->u, state->u);
       polyvec_redc (state->u, state->u);
-      // printf("set statement state->u: \n");
-      // polyvec_dump (state->u);
     }
 }
 

@@ -173,9 +173,12 @@ $(FALCON_DIR)/vrfy_shared.o: $(FALCON_DIR)/vrfy.c $(FALCON_DIR)/config.h $(FALCO
 HEXL_SUBDIR = hexl-development
 HEXL_DIR = $(THIRD_PARTY_DIR)/$(HEXL_SUBDIR)
 HEXL_ZIP = $(HEXL_DIR).zip
+CPU_FEATURES_ZIP = $(THIRD_PARTY_DIR)/cpu_features-32b49eb.zip
 
-$(HEXL_DIR): $(HEXL_ZIP)
+$(HEXL_DIR): $(HEXL_ZIP) $(CPU_FEATURES_ZIP)
 	cd $(THIRD_PARTY_DIR) && unzip $(HEXL_SUBDIR).zip
+	sed -i 's|GIT_REPOSITORY    https://github.com/google/cpu_features.git|URL               "$${CMAKE_CURRENT_LIST_DIR}/../../../../cpu_features-32b49eb.zip"|' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
+	sed -i '/GIT_TAG           32b49eb5e7809052a28422cfde2f2745fbb0eb76/d' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
 	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_BENCHMARK=OFF -DHEXL_TESTING=OFF
 	cd $(HEXL_DIR) && cmake --build build
 #	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_SHARED_LIB=ON
@@ -630,5 +633,5 @@ clean:
 	cd src/labrador && rm -f *.o
 	cd $(THIRD_PARTY_DIR) && rm -rf $(FALCON_SUBDIR)
 	cd $(THIRD_PARTY_DIR) && rm -rf $(HEXL_SUBDIR)
-	cd tests && rm -f *.o *.dSYM && cd .. && rm -f $(TESTS) && rm -f sage-test.sage.py
+	if [ -d tests ]; then rm -f tests/*.o tests/*-test tests/sage-test.sage tests/sage-test.sage.py; rm -rf tests/*.dSYM; fi
 

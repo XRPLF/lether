@@ -3,9 +3,6 @@
 #include "params.h"
 
 #include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <time.h>
 #include <sys/time.h>
 
 const int num_rec = 16;
@@ -69,28 +66,21 @@ main (void)
   const uint8_t pp[32] = { 0 }; 
 
 
-  double tim, proof_tim = 0.0, verify_tim = 0.0;
+  double tim;
 
-  
-  polymat_t A, A1, B1, Id, IdR, M_z, A1T, nB1T, AH, IdQ, barC; 
-  polyvec_t s, s_r, s_m, s_sk, s_bs, s_br, s_mp, s_re, s_barm, s_binh, s_binm, s_bin_bal;         
-  polyvec_t t, tag;        
-  polyvec_t t1;         
-  polyvec_t ct1;         
-  polyvec_t pk;
-  polyvec_t v_zero;         
-
+  polymat_t A, A1, B1, Id, IdR, A1T, nB1T, AH, IdQ;
+  polyvec_t s, s_r, s_m, s_sk, s_bs, s_br, s_mp, s_re, s_binh, s_binm, s_bin_bal;
+  polyvec_t t, tag;
+  polyvec_t t1;
+  polyvec_t ct1;
   polymat_alloc (A, Rp, num_m + num_n + num_rec + num_n + n_prime, num_n + num_rec + num_m + num_rec * 2 + 1 + n_prime + length2 + length + 1);
   polyvec_alloc (s, Rp, num_n + num_rec + num_m + num_rec * 2 + 1 + n_prime + length2 + length + 1);
   polyvec_alloc (t, Rp, num_m + num_n + num_rec + num_n + n_prime);
   
-  polymat_alloc (barC, Rp, num_rec, num_m);
   polyvec_alloc (bar_ct, Rp, num_rec);
   polyvec_alloc (delat_h, Rp, length2);
   polyvec_alloc (delat_m, Rp, length);
   poly_alloc(sf_elem, Rp);
-
-  polymat_set_i64(barC, barC_);
 
   polyvec_set_coeffvec_i64(bar_ct, bar_minus_ct_);
   polyvec_set_coeffvec_i64(delat_h, delta_h_);
@@ -158,9 +148,7 @@ main (void)
   
   tim = get_sec();
   proof_sz = prover (proof, s, A, t, pp);
-  tim = get_sec() - tim;
-  proof_tim += tim;
-  
+  tim = get_sec() - tim;  
   printf("[OK] proof: %zu bytes. Time: %.6f sec.\n", proof_sz, tim);
   
   printf ("verifier verifies proof ... ");
@@ -168,11 +156,14 @@ main (void)
   tim = get_sec();
   int accept = verifier (proof, A, t, pp);
   tim = get_sec() - tim;
-  verify_tim += tim;
-
   printf ("%s Time: %.6f sec.\n", accept ? "[OK]" : "[FAILED]", tim);
   
   polymat_free (A);
+  polymat_free (barC);
+  polyvec_free (bar_ct);
+  polyvec_free (delat_h);
+  polyvec_free (delat_m);
+  poly_free (sf_elem);
   polyvec_free (s);
   polyvec_free (t);
   return 0;
