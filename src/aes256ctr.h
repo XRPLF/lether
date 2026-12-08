@@ -11,6 +11,8 @@ static void _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
 static void _aes256ctr_stream (aes256ctr_state_t state, uint8_t *out,
                                size_t outlen);
 static void _aes256ctr_clear (aes256ctr_state_t state);
+static void _aes256ctr_setnonce (aes256ctr_state_t state,
+                                 const uint8_t nonce[16]);
 
 #endif
 

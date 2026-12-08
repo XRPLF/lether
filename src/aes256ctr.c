@@ -168,9 +168,7 @@ _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
   unsigned char roundconstant;
   int i, j;
 
-  state->cache_ptr = NULL;
-  state->nbytes = 0;
-  memcpy (state->nonce, nonce, 16);
+  _aes256ctr_setnonce (state, nonce);
 
   for (j = 0; j < 8; ++j)
     for (i = 0; i < 4; ++i)
@@ -202,6 +200,15 @@ _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
   for (j = 0; j < 60; ++j)
     for (i = 0; i < 4; ++i)
       state->rk[j / 4][(j % 4) * 4 + i] = state->expanded[i][j];
+}
+
+/* Start the counter at nonce, with the round keys kept. */
+static void
+_aes256ctr_setnonce (aes256ctr_state_t state, const uint8_t nonce[16])
+{
+  state->cache_ptr = NULL;
+  state->nbytes = 0;
+  memcpy (state->nonce, nonce, 16);
 }
 
 static void

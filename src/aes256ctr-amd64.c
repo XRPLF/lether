@@ -247,10 +247,16 @@ static void
 _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
                  const uint8_t nonce[16])
 {
+  aesni_key256_expand (key, state->rkeys);
+  _aes256ctr_setnonce (state, nonce);
+}
+
+/* Start the counter at nonce, with the round keys kept. */
+static void
+_aes256ctr_setnonce (aes256ctr_state_t state, const uint8_t nonce[16])
+{
   state->cache_ptr = NULL;
   state->nbytes = 0;
-
-  aesni_key256_expand (key, state->rkeys);
   /* n2 is in byte-reversed (i.e., native little endian)
      order to make increment/testing easier */
   (*(unsigned long long *)&state->n2[8])
