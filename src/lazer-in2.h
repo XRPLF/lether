@@ -700,6 +700,29 @@ typedef lin_params_struct lin_params_t[1];
 typedef lin_params_struct *lin_params_ptr;
 typedef const lin_params_struct *lin_params_srcptr;
 
+/* Read-only store of one relation's public parameters for its verifiers,
+   built once per relation and ppseed by lin_verifier_store_init. Verifiers
+   made by lin_verifier_init_store read it and never write it. */
+#define LIN_VERIFIER_STORE 1
+typedef struct
+{
+  lin_params_srcptr params;
+  uint8_t ppseed[32];
+  /* abdlop_keygen's matrices, in CRT form */
+  polymat_t A1;
+  polymat_t A2prime;
+  polymat_t Bprime;
+  /* the first nfixed rows of the statement depend on no proof: their Ds rows,
+     in the form __lnp_hash_statement_arp leaves Ds (polymat_redp), and the
+     SHAKE128 state after the encoding of those rows */
+  unsigned int nfixed;
+  polymat_t Dsfix;
+  shake128_state_t hprefix;
+} lin_verifier_store_struct;
+typedef lin_verifier_store_struct lin_verifier_store_t[1];
+typedef lin_verifier_store_struct *lin_verifier_store_ptr;
+typedef const lin_verifier_store_struct *lin_verifier_store_srcptr;
+
 typedef struct
 {
   lin_params_srcptr params;
@@ -709,6 +732,8 @@ typedef struct
   polymat_ptr Ds;
   polymat_ptr Dm;
   polyvec_ptr u;
+  /* NULL, or the store whose fixed rows this statement takes */
+  lin_verifier_store_srcptr store;
 } _lin_state_struct;
 typedef _lin_state_struct _lin_state_t[1];
 typedef _lin_state_struct *_lin_state_ptr;
@@ -723,6 +748,8 @@ typedef struct
   polymat_t A1;
   polymat_t A2prime;
   polymat_t Bprime;
+  /* NULL, or the store that holds A1, A2prime and Bprime */
+  lin_verifier_store_srcptr store;
   /* commitment */
   polyvec_t tA1;
   polyvec_t tA2;
@@ -1671,6 +1698,13 @@ void lin_verifier_set_statement (lin_verifier_state_t state, polymat_t A,
 int lin_verifier_verify (lin_verifier_state_t state, const uint8_t *proof,
                          size_t *len);
 void lin_verifier_clear (lin_verifier_state_t state);
+void lin_verifier_store_init (lin_verifier_store_t store,
+                              const uint8_t ppseed[32],
+                              const lin_params_t params, polymat_t A,
+                              unsigned int nfixed);
+void lin_verifier_store_clear (lin_verifier_store_t store);
+void lin_verifier_init_store (lin_verifier_state_t state,
+                              lin_verifier_store_srcptr store);
 
 void print_stopwatch_user_maskmsg (unsigned int indent);
 void print_stopwatch_signer_sign (unsigned int indent);

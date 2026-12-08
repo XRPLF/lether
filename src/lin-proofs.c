@@ -5369,20 +5369,26 @@ __lnp_hash_statement_arp (__lnp_state_t state)
   const unsigned int m1 = tbox->m1 - Z;
   const unsigned int l = tbox->l;
   const unsigned int nprime = params->nprime;
+  /* with a store, its SHAKE state has absorbed the first nfixed rows of Ds,
+     and those rows are already in this form */
+  const unsigned int nfixed = state->store != NULL ? state->store->nfixed : 0;
   const size_t buflen
       = CEIL ((m1 * nprime + l * nprime + nprime) * d * log2q, 8) + 1;
   shake128_state_t hstate;
   coder_state_t cstate;
+  polymat_t Dsvar;
   size_t len;
   uint8_t *buf;
 
   buf = _alloc (buflen);
 
   coder_enc_begin (cstate, buf);
-  if (state->Ds != NULL)
+  if (state->Ds != NULL && nfixed < nprime)
     {
-      polymat_redp (state->Ds, state->Ds);
-      coder_enc_urandom4 (cstate, state->Ds, q, log2q);
+      polymat_get_submat (Dsvar, state->Ds, nfixed, 0, nprime - nfixed,
+                          polymat_get_ncols (state->Ds), 1, 1);
+      polymat_redp (Dsvar, Dsvar);
+      coder_enc_urandom4 (cstate, Dsvar, q, log2q);
     }
   if (state->Dm != NULL)
     {
@@ -5400,7 +5406,10 @@ __lnp_hash_statement_arp (__lnp_state_t state)
   ASSERT_ERR (len / 8 <= buflen);
   len >>= 3; /* nbits to nbytes */
 
-  shake128_init (hstate);
+  if (nfixed > 0)
+    memcpy (hstate, state->store->hprefix, sizeof (hstate));
+  else
+    shake128_init (hstate);
   shake128_absorb (hstate, buf, len);
   shake128_squeeze (hstate, state->hash_arp, 32);
   shake128_clear (hstate);
@@ -5410,7 +5419,7 @@ __lnp_hash_statement_arp (__lnp_state_t state)
 
 static void
 __lnp_init (__lnp_state_t state, const uint8_t ppseed[32],
-            const lnp_tbox_params_t params)
+            const lnp_tbox_params_t params, lin_verifier_store_srcptr store)
 {
   abdlop_params_srcptr tbox = params->tbox;
   lnp_quad_eval_params_srcptr quade = params->quad_eval;
@@ -5422,10 +5431,23 @@ __lnp_init (__lnp_state_t state, const uint8_t ppseed[32],
 
   state->params = params;
   memcpy (state->ppseed, ppseed, 32);
+  state->store = store;
 
-  polymat_alloc (state->A1, Rq, kmsis, tbox->m1);
-  polymat_alloc (state->A2prime, Rq, kmsis, tbox->m2 - kmsis);
-  polymat_alloc (state->Bprime, Rq, tbox->l + tbox->lext, tbox->m2 - kmsis);
+  if (store == NULL)
+    {
+      polymat_alloc (state->A1, Rq, kmsis, tbox->m1);
+      polymat_alloc (state->A2prime, Rq, kmsis, tbox->m2 - kmsis);
+      polymat_alloc (state->Bprime, Rq, tbox->l + tbox->lext,
+                     tbox->m2 - kmsis);
+    }
+  else
+    {
+      /* the store's matrices, in CRT form: poly_tocrt returns at once and
+         writes nothing */
+      memcpy (state->A1, store->A1, sizeof (state->A1));
+      memcpy (state->A2prime, store->A2prime, sizeof (state->A2prime));
+      memcpy (state->Bprime, store->Bprime, sizeof (state->Bprime));
+    }
   polyvec_alloc (state->tA1, Rq, kmsis);
   polyvec_alloc (state->tA2, Rq, kmsis);
   polyvec_alloc (state->tB, Rq, tbox->l + tbox->lext);
@@ -5440,7 +5462,8 @@ __lnp_init (__lnp_state_t state, const uint8_t ppseed[32],
 
 
   /* expand public randomness */
-  abdlop_keygen (state->A1, state->A2prime, state->Bprime, ppseed, tbox);
+  if (store == NULL)
+    abdlop_keygen (state->A1, state->A2prime, state->Bprime, ppseed, tbox);
 }
 
 static void
@@ -5452,7 +5475,7 @@ _lnp_prover_init (_lnp_prover_state_t state, const uint8_t ppseed[32],
 
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_ENTRY, "%s begin", __func__);
 
-  __lnp_init (state->state, ppseed, params);
+  __lnp_init (state->state, ppseed, params, NULL);
 
   polyvec_alloc (state->s1, Rq, tbox->m1);
   polyvec_alloc (state->s2, Rq, tbox->m2);
@@ -5466,7 +5489,7 @@ _lnp_verifier_init (_lnp_verifier_state_t state, const uint8_t ppseed[32],
                     const lnp_tbox_params_t params)
 {
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_ENTRY, "%s begin", __func__);
-  __lnp_init (state->state, ppseed, params);
+  __lnp_init (state->state, ppseed, params, NULL);
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_RETURN, "%s end", __func__);
 }
 
@@ -5666,9 +5689,12 @@ _lnp_verifier_set_statement_arp (_lnp_verifier_state_t state, polymat_t Ds,
 static void
 __lnp_clear (__lnp_state_t state)
 {
-  polymat_free (state->A1);
-  polymat_free (state->A2prime);
-  polymat_free (state->Bprime);
+  if (state->store == NULL)
+    {
+      polymat_free (state->A1);
+      polymat_free (state->A2prime);
+      polymat_free (state->Bprime);
+    }
   polyvec_free (state->tA1);
   polyvec_free (state->tA2);
   polyvec_free (state->tB);
@@ -6181,6 +6207,7 @@ _lin_init (_lin_state_t state, const lin_params_t params)
   state->params = params;
 
   state->add_param = add_tbox_para;
+  state->store = NULL;
 
   state->Ds = (polymat_ptr)_alloc (sizeof (polymat_t));
   polymat_alloc (state->Ds, Rq, nprime, m1);
@@ -6225,8 +6252,11 @@ _lin_set_statement_A (_lin_state_t state, polymat_t A)
   polyring_srcptr Rprime = polymat_get_ring (A);
   lnp_tbox_params_srcptr tbox_params = params->tbox_params;
   const unsigned int l = tbox_params->tbox->l;
+  /* with a store, the first nfixed rows are the store's and only the
+     rows after them are computed */
+  const unsigned int nfixed = state->store != NULL ? state->store->nfixed : 0;
   const unsigned int nrows = polymat_get_nrows (A);
-  polymat_t Ds_, Dm_;
+  polymat_t Ds_, Dm_, Avar, Dsvar, Dsdst;
   polyvec_t src, dst;
   unsigned int i;
 
@@ -6239,21 +6269,32 @@ _lin_set_statement_A (_lin_state_t state, polymat_t A)
   if (A->ring->d == 64 || A->ring->d == 128)
     polymat_fromcrt (A);
 
-  polymat_alloc (Ds_, Rprime, nrows, params->ns1_indices);
+  polymat_alloc (Ds_, Rprime, nrows - nfixed, params->ns1_indices);
   if (l > 0)
     polymat_alloc (Dm_, Rprime, nrows, params->nm_indices);
 
+  polymat_get_submat (Avar, A, nfixed, 0, nrows - nfixed,
+                      polymat_get_ncols (A), 1, 1);
   for (i = 0; i < params->ns1_indices; i++)
     {
-      polymat_get_col (src, A, params->s1_indices[i]);
+      polymat_get_col (src, Avar, params->s1_indices[i]);
       polymat_get_col (dst, Ds_, i);
       polyvec_set (dst, src);
     }
 
-  lin_toisoring (state->Ds, NULL, Ds_, NULL);
+  polymat_get_submat (Dsvar, state->Ds, nfixed, 0,
+                      polymat_get_nrows (state->Ds) - nfixed,
+                      polymat_get_ncols (state->Ds), 1, 1);
+  lin_toisoring (Dsvar, NULL, Ds_, NULL);
   // polymat_scale (state->Ds, state->params->pinv, state->Ds);
-  polymat_mod (state->Ds, state->Ds);
-  polymat_redc (state->Ds, state->Ds);
+  polymat_mod (Dsvar, Dsvar);
+  polymat_redc (Dsvar, Dsvar);
+  if (nfixed > 0)
+    {
+      polymat_get_submat (Dsdst, state->Ds, 0, 0, nfixed,
+                          polymat_get_ncols (state->Ds), 1, 1);
+      polymat_set (Dsdst, state->store->Dsfix);
+    }
 
   if (l > 0)
     {
@@ -6458,6 +6499,99 @@ lin_verifier_init (lin_verifier_state_t state, const uint8_t ppseed[32],
   _lnp_verifier_init (state->lnp_state, ppseed, params->tbox_params);
 
   DEBUG_PRINTF (DEBUG_PRINT_FUNCTION_RETURN, "%s end", __func__);
+}
+
+/*
+ * Build the read-only store of a relation for its verifiers: abdlop_keygen's
+ * matrices for ppseed in CRT form, and the Ds rows of the first nfixed rows
+ * of the statement A, which must depend on no proof, with the SHAKE128 state
+ * of __lnp_hash_statement_arp after their encoding. The statement ring and
+ * the proof ring must have the same degree, so that row i of A is row i of
+ * Ds, and one row of Ds must encode to whole bytes.
+ */
+void
+lin_verifier_store_init (lin_verifier_store_t store, const uint8_t ppseed[32],
+                         const lin_params_t params, polymat_t A,
+                         unsigned int nfixed)
+{
+  lnp_tbox_params_srcptr tbox_params = params->tbox_params;
+  abdlop_params_srcptr tbox = tbox_params->tbox;
+  polyring_srcptr Rq = tbox->ring;
+  int_srcptr q = Rq->q;
+  const unsigned int log2q = Rq->log2q;
+  const unsigned int d = Rq->d;
+  const unsigned int kmsis = tbox->kmsis;
+  const unsigned int m1 = tbox->m1 - tbox_params->Z;
+  const size_t buflen = CEIL ((size_t)nfixed * m1 * d * log2q, 8) + 1;
+  _lin_state_t ls;
+  polymat_t Dsrc;
+  coder_state_t cstate;
+  size_t len;
+  uint8_t *buf;
+
+  ASSERT_ERR (polyring_get_deg (polymat_get_ring (A)) == d);
+  ASSERT_ERR (nfixed <= tbox_params->nprime);
+  /* the prefix must end where the coder has written whole 64-bit words,
+     so that its bytes are the first bytes of the full encoding */
+  ASSERT_ERR (((size_t)nfixed * m1 * d * log2q) % 64 == 0);
+
+  memset (store, 0, sizeof (store[0]));
+  store->params = params;
+  memcpy (store->ppseed, ppseed, 32);
+
+  polymat_alloc (store->A1, Rq, kmsis, tbox->m1);
+  polymat_alloc (store->A2prime, Rq, kmsis, tbox->m2 - kmsis);
+  polymat_alloc (store->Bprime, Rq, tbox->l + tbox->lext, tbox->m2 - kmsis);
+  abdlop_keygen (store->A1, store->A2prime, store->Bprime, ppseed, tbox);
+  polymat_tocrt (store->A1);
+  polymat_tocrt (store->A2prime);
+  polymat_tocrt (store->Bprime);
+
+  /* the Ds rows of a statement without a store, in the form the hash
+     leaves them */
+  _lin_init (ls, params);
+  _lin_set_statement_A (ls, A);
+  polymat_get_submat (Dsrc, ls->Ds, 0, 0, nfixed, m1, 1, 1);
+  polymat_redp (Dsrc, Dsrc);
+  store->nfixed = nfixed;
+  polymat_alloc (store->Dsfix, Rq, nfixed, m1);
+  polymat_set (store->Dsfix, Dsrc);
+  _lin_clear (ls);
+
+  buf = _alloc (buflen);
+  coder_enc_begin (cstate, buf);
+  coder_enc_urandom4 (cstate, store->Dsfix, q, log2q);
+  coder_enc_end (cstate);
+  /* coder_enc_end appends a byte after the rows: it is not in the prefix */
+  len = ((size_t)nfixed * m1 * d * log2q) >> 3;
+  ASSERT_ERR (len < coder_get_offset (cstate) >> 3);
+  shake128_init (store->hprefix);
+  shake128_absorb (store->hprefix, buf, len);
+  _free (buf, buflen);
+}
+
+void
+lin_verifier_store_clear (lin_verifier_store_t store)
+{
+  polymat_free (store->A1);
+  polymat_free (store->A2prime);
+  polymat_free (store->Bprime);
+  polymat_free (store->Dsfix);
+  memset (store, 0, sizeof (store[0]));
+}
+
+/* lin_verifier_init for a relation whose store is built: no expansion. */
+void
+lin_verifier_init_store (lin_verifier_state_t state,
+                         lin_verifier_store_srcptr store)
+{
+  _lin_state_ptr lin_state = state->state;
+
+  memset (state, 0, sizeof (state[0]));
+  _lin_init (lin_state, store->params);
+  lin_state->store = store;
+  __lnp_init (state->lnp_state->state, store->ppseed,
+              store->params->tbox_params, store);
 }
 
 void
