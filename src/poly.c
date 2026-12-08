@@ -5,6 +5,9 @@
 #include "lazer.h"
 #include "memory.h"
 // #include "ntt.h"
+#ifdef LAZER_PORTABLE_NTT
+#include "ntt.c" /* c2-port: C NTT in place of HEXL */
+#endif
 #include "urandom.h"
 #include <math.h>
 
@@ -73,7 +76,7 @@ poly_add (poly_t r, poly_t a, poly_t b, int crt)
 
       _POLYRING_FOREACH_P (ring, i)
       {
-#ifdef XXX
+#if defined(XXX) || defined(LAZER_PORTABLE_NTT)
         crtcoeff_t tmp;
         unsigned int j;
 
@@ -120,7 +123,7 @@ poly_sub (poly_t r, poly_t a, poly_t b, int crt)
 
       _POLYRING_FOREACH_P (ring, i)
       {
-#ifdef XXX
+#if defined(XXX) || defined(LAZER_PORTABLE_NTT)
         crtcoeff_t tmp;
         unsigned int j;
 
@@ -433,7 +436,7 @@ poly_mul (poly_t r, poly_t a, poly_t b)
 
   _POLYRING_FOREACH_P (ring, i)
   {
-#ifdef XXX
+#if defined(XXX) || defined(LAZER_PORTABLE_NTT)
     crtcoeff_t p = ring->moduli[i]->p;
     crtcoeff_t pinv = ring->moduli[i]->mont_pinv;
     unsigned int j;
@@ -642,10 +645,15 @@ poly_tocrt (poly_t r)
     // XXX
     //_ntt (crtcoeff, ring->moduli[i], deg);
 
+#ifdef LAZER_PORTABLE_NTT
+    (void)hexl_ntts;
+    _ntt (crtcoeff, ring->moduli[i], deg);
+#else
     void *hexl_ntt = hexl_ntts[i];
 
     crtcoeff = _get_crtcoeff (crtrep, i, 0, deg);
     hexl_ntt_fwd (hexl_ntt, crtcoeff, 1, crtcoeff, 1);
+#endif
 #endif
   }
   // XXXintvec_free (tmp1);
@@ -695,10 +703,15 @@ poly_fromcrt (poly_t r)
         crtcoeff = _get_crtcoeff (crtrep, i, 0, deg);
         // XXX_intt (crtcoeff, ring->moduli[i], deg);
 
+#ifdef LAZER_PORTABLE_NTT
+        (void)hexl_ntts;
+        _intt (crtcoeff, ring->moduli[i], deg);
+#else
         void *hexl_ntt = hexl_ntts[i];
 
         crtcoeff = _get_crtcoeff (crtrep, i, 0, deg);
         hexl_ntt_inv (hexl_ntt, crtcoeff, 1, crtcoeff, 1);
+#endif
         for (j = 0; j < deg; j++)
           {
             crtcoeff = _get_crtcoeff (crtrep, i, j, deg);
@@ -793,10 +806,15 @@ poly_fromcrt (poly_t r)
         crtcoeff = _get_crtcoeff (crtrep, i, 0, deg);
         // XXX_intt (crtcoeff, ring->moduli[i], deg);
 
+#ifdef LAZER_PORTABLE_NTT
+        (void)hexl_ntts;
+        _intt (crtcoeff, ring->moduli[i], deg);
+#else
         void *hexl_ntt = hexl_ntts[i];
 
         crtcoeff = _get_crtcoeff (crtrep, i, 0, deg);
         hexl_ntt_inv (hexl_ntt, crtcoeff, 1, crtcoeff, 1);
+#endif
         for (j = 0; j < deg; j++)
           {
             crtcoeff = _get_crtcoeff (crtrep, i, j, deg);

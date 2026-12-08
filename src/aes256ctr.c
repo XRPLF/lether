@@ -97,6 +97,28 @@ bytesub (unsigned char c)
   return result;
 }
 
+#if defined(__ARM_FEATURE_AES) && !defined(LAZER_NO_ARM_AES)
+/*
+ * c2-port: the same AES-256 block function with the ARMv8 Crypto Extension,
+ * the arm64 counterpart of aes256ctr-amd64.c. Round keys come from the
+ * generic key schedule (state->rk, filled in _aes256ctr_init).
+ */
+#include <arm_neon.h>
+#define LAZER_ARM_AES 1
+
+static void
+aes256 (aes256ctr_state_t state, unsigned char *out, const unsigned char *in)
+{
+  uint8x16_t s = vld1q_u8 (in);
+  int r;
+
+  for (r = 0; r < 13; r++)
+    s = vaesmcq_u8 (vaeseq_u8 (s, vld1q_u8 (state->rk[r])));
+  s = vaeseq_u8 (s, vld1q_u8 (state->rk[13]));
+  s = veorq_u8 (s, vld1q_u8 (state->rk[14]));
+  vst1q_u8 (out, s);
+}
+#else
 static void
 aes256 (aes256ctr_state_t state, unsigned char *out, const unsigned char *in)
 {
@@ -137,6 +159,7 @@ aes256 (aes256ctr_state_t state, unsigned char *out, const unsigned char *in)
     for (i = 0; i < 4; ++i)
       out[j * 4 + i] = _state[i][j];
 }
+#endif
 
 static void
 _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
@@ -173,6 +196,12 @@ _aes256ctr_init (aes256ctr_state_t state, const uint8_t key[32],
       for (i = 0; i < 4; ++i)
         state->expanded[i][j] = temp[i] ^ state->expanded[i][j - 8];
     }
+
+  /* c2-port: round key r is words 4r..4r+3 of the schedule, each word's
+   * bytes in order; the same layout aes256() reads from expanded. */
+  for (j = 0; j < 60; ++j)
+    for (i = 0; i < 4; ++i)
+      state->rk[j / 4][(j % 4) * 4 + i] = state->expanded[i][j];
 }
 
 static void

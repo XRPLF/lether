@@ -1,12 +1,44 @@
+# Port (c2-port): on a machine that is not x86-64, build without HEXL and
+# without the Falcon AVX2/FMA flags; poly.c then uses the C NTT in src/ntt.c.
+UNAME_M := $(shell uname -m)
+ifneq ($(filter x86_64 amd64,$(UNAME_M)),)
+LAZER_PORTABLE ?= 0
+else
+LAZER_PORTABLE ?= 1
+endif
+
+ifeq ($(LAZER_PORTABLE),1)
+CFLAGS_FALCON_AMD64 = -DFALCON_FPNATIVE
+CFLAGS_ARCH = -mcpu=native
+HEXL_OBJ_STATIC =
+HEXL_OBJ_SHARED =
+HEXL_LIBS =
+PORT_CPPFLAGS = -DLAZER_PORTABLE_NTT
+else
 CFLAGS_FALCON_AMD64 = -DFALCON_FPNATIVE -DFALCON_AVX2 -DFALCON_FMA
+CFLAGS_ARCH = -march=native -mtune=native
+HEXL_OBJ_STATIC = src/hexl_static.o
+HEXL_OBJ_SHARED = src/hexl_shared.o
+HEXL_LIBS = $(HEXL_DIR)/build/hexl/lib64/libhexl.a -lstdc++
+PORT_CPPFLAGS =
+endif
+
+# liblazer.so refers to globals that the demo defines (barC, bar_ct, ...);
+# the Linux linker leaves them undefined, Darwin's needs to be told to.
+ifeq ($(shell uname -s),Darwin)
+SHARED_LDFLAGS = -undefined dynamic_lookup
+else
+SHARED_LDFLAGS =
+endif
+
 CFLAGS_WARN = -Wall -Wextra
-CFLAGS_DEFAULT = $(CFLAGS_WARN) -O3 -g -march=native -mtune=native\
+CFLAGS_DEFAULT = $(CFLAGS_WARN) -O3 -g $(CFLAGS_ARCH)\
  -fomit-frame-pointer
 CFLAGS_DEBUG = $(CFLAGS_WARN) -Og -ggdb3
 ADD_CPPFLAGS = -DNDEBUG
 
-CPPFLAGS += $(ADD_CPPFLAGS)
-LIBS = -lm $(HEXL_DIR)/build/hexl/lib64/libhexl.a -lstdc++
+CPPFLAGS += $(ADD_CPPFLAGS) $(PORT_CPPFLAGS)
+LIBS = -lm $(HEXL_LIBS)
 
 # honor user CFLAGS
 ifdef CFLAGS
@@ -177,8 +209,9 @@ CPU_FEATURES_ZIP = $(THIRD_PARTY_DIR)/cpu_features-32b49eb.zip
 
 $(HEXL_DIR): $(HEXL_ZIP) $(CPU_FEATURES_ZIP)
 	cd $(THIRD_PARTY_DIR) && unzip $(HEXL_SUBDIR).zip
-	sed -i 's|GIT_REPOSITORY    https://github.com/google/cpu_features.git|URL               "$${CMAKE_CURRENT_LIST_DIR}/../../../../cpu_features-32b49eb.zip"|' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
-	sed -i '/GIT_TAG           32b49eb5e7809052a28422cfde2f2745fbb0eb76/d' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
+	sed -i.orig 's|GIT_REPOSITORY    https://github.com/google/cpu_features.git|URL               "$${CMAKE_CURRENT_LIST_DIR}/../../../../cpu_features-32b49eb.zip"|' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
+	sed -i.orig '/GIT_TAG           32b49eb5e7809052a28422cfde2f2745fbb0eb76/d' $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in
+	rm -f $(HEXL_DIR)/cmake/third-party/cpu-features/CMakeLists.txt.in.orig
 	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_BENCHMARK=OFF -DHEXL_TESTING=OFF
 	cd $(HEXL_DIR) && cmake --build build
 #	cd $(HEXL_DIR) && cmake -S . -B build -DHEXL_SHARED_LIB=ON
@@ -379,6 +412,7 @@ $(LABRADOR_DIR)/sparsemat_shared.o: $(LABRADOR_INC) $(LABRADOR_DIR)/sparsemat.c
 
 LIBSOURCES = \
  src/lazer.c \
+ src/ntt.c \
  src/abdlop.c \
  src/aes256ctr.h \
  src/aes256ctr.c \
@@ -481,11 +515,11 @@ lib-shared: lazer.h liblazer.so
 lib-static-all: lazer.h liblazer.a
 lib-static: lazer.h liblazer.a
 
-liblazer.a: src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
-	ar rcs liblazer.a src/lazer_static.o src/hexl_static.o $(FALCON_OBJ_STATIC)
+liblazer.a: src/lazer_static.o $(HEXL_OBJ_STATIC) $(FALCON_OBJ_STATIC)
+	ar rcs liblazer.a src/lazer_static.o $(HEXL_OBJ_STATIC) $(FALCON_OBJ_STATIC)
 
-liblazer.so: src/lazer_shared.o  src/hexl_shared.o $(FALCON_OBJ_SHARED)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I. -shared -o liblazer.so src/lazer_shared.o src/hexl_shared.o $(FALCON_OBJ_SHARED)
+liblazer.so: src/lazer_shared.o $(HEXL_OBJ_SHARED) $(FALCON_OBJ_SHARED)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SHARED_LDFLAGS) -I. -shared -o liblazer.so src/lazer_shared.o $(HEXL_OBJ_SHARED) $(FALCON_OBJ_SHARED)
 
 src/lazer_static.o: $(LIBSOURCES) lazer.h $(FALCON_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(FALCON_DIR) -I. -c -o src/lazer_static.o src/lazer.c

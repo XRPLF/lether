@@ -187,6 +187,8 @@ typedef struct
 {
 #if TARGET == TARGET_GENERIC
   uint8_t expanded[4][60];
+  /* c2-port: the 15 round keys in byte order, for the ARMv8 AES path */
+  _ALIGN16 uint8_t rk[15][16];
   uint8_t nonce[16];
   uint8_t cache[16];
   uint8_t *cache_ptr;
@@ -586,6 +588,14 @@ typedef struct
 
   /* bounds */
   const int_srcptr Bz5;
+
+  /* C2 (c2-port): ring_off = 1 selects the relation without a ring: no
+     indicator vectors, and the verifiable decryption is linear in the
+     secret key, which starts at polynomial sk_index of the witness.
+     ring_off = 0 (the zero default of the Lether params.h) keeps the
+     artifact's ring relation unchanged. */
+  const unsigned int ring_off;
+  const unsigned int sk_index;
 } add_lnp_tbox_params_struct;
 typedef add_lnp_tbox_params_struct add_lnp_tbox_params_t[1];
 typedef const add_lnp_tbox_params_struct *add_lnp_tbox_params_srcptr;
@@ -2061,7 +2071,7 @@ _get_coeffvec (poly_t poly)
   return poly->coeffs;
 }
 
-#ifndef _OS_IOS
+#if !defined(_OS_IOS) && (defined(__x86_64__) || defined(__i386__))
 #include <immintrin.h>
 #include <x86intrin.h>
 #endif
@@ -2102,7 +2112,7 @@ static inline unsigned char
 _addcarry_u64_ (unsigned char c, unsigned long long x, unsigned long long y,
                 unsigned long long *p)
 {
-#ifdef _OS_IOS
+#if defined(_OS_IOS) || !(defined(__x86_64__) || defined(__i386__))
   unsigned long long cout;
 
   *p = __builtin_addcll (x, y, c, &cout);
@@ -2116,7 +2126,7 @@ static inline unsigned char
 _subborrow_u64_ (unsigned char c, unsigned long long x, unsigned long long y,
                  unsigned long long *p)
 {
-#ifdef _OS_IOS
+#if defined(_OS_IOS) || !(defined(__x86_64__) || defined(__i386__))
   unsigned long long cout;
 
   *p = __builtin_subcll (x, y, c, &cout);
@@ -3585,8 +3595,18 @@ poly_neg_self (poly_t a)
       _POLYRING_FOREACH_P (ring, i)
       {
         c = _get_crtcoeff (a->crtrep, i, 0, deg);
+#ifdef LAZER_PORTABLE_NTT
+        /* c2-port: the C NTT keeps coefficients signed in (-p,p), so
+         * multiplying by p-1 (= -1 mod p) is a sign change. */
+        {
+          unsigned int j;
+          for (j = 0; j < deg; j++)
+            c[j] = -c[j];
+        }
+#else
         hexl_ntt_scale (c, ring->moduli[i]->p - 1, c, deg, ring->moduli[i]->p,
                         1);
+#endif
       }
     }
   else

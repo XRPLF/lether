@@ -72,7 +72,7 @@ _intt (crtcoeff_t c[], const modulus_t _p, const unsigned int d)
               t = c[j];
               c[j] = t + c[j + len];
               c[j + len] = t - c[j + len];
-              c[j + len] = _mont_rprod ((int64_t)root * c[j + len], p, pinv);
+              c[j + len] = _mont_rprod ((crtcoeff_dbl_t)root * c[j + len], p, pinv);
             }
         }
     }

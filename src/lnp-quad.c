@@ -475,7 +475,7 @@ lnp_quad_verify (uint8_t hash[32], poly_t c, polyvec_t z1, polyvec_t z21,
   b = poly_eq (c, c2);
   if (!b){
     printf("**************** error 6 \n");
-    // goto ret;
+    goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
   }
   /* check bounds */
 
@@ -492,7 +492,7 @@ lnp_quad_verify (uint8_t hash[32], poly_t c, polyvec_t z1, polyvec_t z21,
   b = int_le (l2sqr, bnd);
   if (!b){
     printf("**************** error 7 \n");
-    // goto ret;
+    goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
   }
 
   polyvec_subscale (tmp1, gamma, w1, 0);
@@ -500,7 +500,7 @@ lnp_quad_verify (uint8_t hash[32], poly_t c, polyvec_t z1, polyvec_t z21,
   b = int_le (l2sqr, params->Bsqr);
   if (!b){
     printf("**************** error 8 \n");
-    // goto ret;
+    goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
   }
 
   /* 2*linf(h) <= m */
@@ -508,7 +508,7 @@ lnp_quad_verify (uint8_t hash[32], poly_t c, polyvec_t z1, polyvec_t z21,
   b = int_le (linf, m);
   if (!b){
     printf("**************** error 9 \n");
-    // goto ret;
+    goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
   }
 
   /* update fiat-shamir hash */

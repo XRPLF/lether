@@ -2,11 +2,24 @@
 #include "lnp-tbox.h"
 #include "memory.h"
 
+/* C2 (c2-port): the relation's params.h and data.h are chosen at compile
+   time; without LETHER_PARAMS_H the artifact's Lether demo is used. */
+#ifdef LETHER_PARAMS_H
+#include LETHER_PARAMS_H
+#include LETHER_DATA_H
+#else
 #include "../demos/Lether/params.h"
 #include "../demos/Lether/data.h"
+#endif
 extern polymat_t barC;
 extern polyvec_t bar_ct, delat_h, delat_m;
 extern poly_t sf_elem;
+
+/* C2 (c2-port): context hash of the transaction (32 bytes, set by the
+   caller). With ring_off it is absorbed into the Fiat-Shamir hash with the
+   decryption statement (barC, bar_ct), so a proof is bound to one
+   transaction context and one balance ciphertext. */
+uint8_t lether_ctx[32];
 
 
 #if DEBUGINFO == DEBUGINFO_ENABLED
@@ -367,8 +380,11 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   }
 
   polyvec_alloc (s, Rq, 2 * (m1 + Z + quad->l));
-  polymat_alloc (barC, Rq, nRec, num_m);
-  polymat_set_i64(barC, barC_);
+  if (!add_param->ring_off)
+    {
+      polymat_alloc (barC, Rq, nRec, num_m);
+      polymat_set_i64(barC, barC_);
+    }
   /*
    * Expand input seed into two seeds: one for rejection sampling on z3, z4
    * and one for continuing the protocol.
@@ -845,6 +861,46 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
     r0prime_sz[i] = r0primei;
     poly_set(r0prime_sz[i], sf_elem);
   }
+
+  // C2 (c2-port), ring_off: verifiable decryption without a ring,
+  // <barC, sk> + bar_ct + sum delta_h * bin_h + sum delta_m * bin_m + sf = 0
+  // (barC = u', bar_ct = -v' of the sender's balance after the transfer).
+  if (add_param->ring_off)
+  {
+    int j;
+    i = lambda / 2 + 2 + 2 * add_ARP;
+    R2prime_sz[i] = NULL;
+
+    r1primei = _alloc (sizeof (spolyvec_t));
+    spolyvec_alloc (r1primei, Rq, np, np);
+    r1prime_sz[i] = r1primei;
+    spolyvec_set_empty(r1prime_sz[i]);
+
+    for(k = 0; k < (int)num_m; k++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], add_param->sk_index*2 + k*2);
+      tmp2 = polymat_get_elem(barC, 0, k);
+      poly_set(poly, tmp2);
+    }
+    for(j = 0; j < (int)length_h; j++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], bin_h_index*2 + j * 2);
+      tmp2 = polyvec_get_elem(delat_h, j);
+      poly_set(poly, tmp2);
+    }
+    for(j = 0; j < (int)length_m; j++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], bin_m_index*2 + j * 2);
+      tmp2 = polyvec_get_elem(delat_m, j);
+      poly_set(poly, tmp2);
+    }
+    r1prime_sz[i]->sorted = 1;
+
+    r0primei = _alloc (sizeof (poly_t));
+    poly_alloc (r0primei, Rq);
+    r0prime_sz[i] = r0primei;
+    poly_add(r0prime_sz[i], sf_elem, polyvec_get_elem(bar_ct, 0), 0);
+  }
   /* accumulate schwarz-zippel .. */
 
   /* .. then add the internal equations resulting from the norm proofs .. */
@@ -1029,6 +1085,8 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
     n_equ = lambda / 2 + 2;
   if (bit_proof > 0)
     n_equ += bit_proof + nRec + 1;
+  if (add_param->ring_off)
+    n_equ += 1;
   
   DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "call many_prove");
   lnp_quad_many_prove (hash, tB, c, z1, z21, hint, s1, m, s2, tA2, A1, A2prime,
@@ -1523,7 +1581,47 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
     r0prime_sz[i] = r0primei;
     poly_set(r0prime_sz[i], sf_elem);
   }
-  
+
+  // C2 (c2-port), ring_off: verifiable decryption without a ring,
+  // <barC, sk> + bar_ct + sum delta_h * bin_h + sum delta_m * bin_m + sf = 0
+  // (barC = u', bar_ct = -v' of the sender's balance after the transfer).
+  if (add_param->ring_off)
+  {
+    int j;
+    i = lambda / 2 + 2 + 2 * add_ARP;
+    R2prime_sz[i] = NULL;
+
+    r1primei = _alloc (sizeof (spolyvec_t));
+    spolyvec_alloc (r1primei, Rq, np, np);
+    r1prime_sz[i] = r1primei;
+    spolyvec_set_empty(r1prime_sz[i]);
+
+    for(k = 0; k < (int)num_m; k++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], add_param->sk_index*2 + k*2);
+      tmp2 = polymat_get_elem(barC, 0, k);
+      poly_set(poly, tmp2);
+    }
+    for(j = 0; j < (int)length_h; j++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], bin_h_index*2 + j * 2);
+      tmp2 = polyvec_get_elem(delat_h, j);
+      poly_set(poly, tmp2);
+    }
+    for(j = 0; j < (int)length_m; j++)
+    {
+      poly = spolyvec_insert_elem(r1prime_sz[i], bin_m_index*2 + j * 2);
+      tmp2 = polyvec_get_elem(delat_m, j);
+      poly_set(poly, tmp2);
+    }
+    r1prime_sz[i]->sorted = 1;
+
+    r0primei = _alloc (sizeof (poly_t));
+    poly_alloc (r0primei, Rq);
+    r0prime_sz[i] = r0primei;
+    poly_add(r0prime_sz[i], sf_elem, polyvec_get_elem(bar_ct, 0), 0);
+  }
+
   /* check norm bounds on z3, z4 */
   b = __lnp_tbox_check_z345 (hash, z3, z4, z5, tB, params, add_param);
   if (b != 1){
@@ -1587,12 +1685,12 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
       coeff = poly_get_coeff (poly, 0);
       if (int_eqzero (coeff) != 1){
         printf("********error 3.1\n");
-        // goto ret;
+        goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
       }
       coeff = poly_get_coeff (poly, d / 2);
       if (int_eqzero (coeff) != 1){
         printf("********error 3.2\n");
-        // goto ret;
+        goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
       }
     }
 
@@ -1747,6 +1845,8 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
   
   if (bit_proof > 0)
     n_equ += bit_proof + nRec + 1;
+  if (add_param->ring_off)
+    n_equ += 1;
 
   b = lnp_quad_many_verify (hash, c, z1, z21, hint, tA1, tB, A1, A2prime,
                             Bprime, R2prime_sz, r1prime_sz, r0prime_sz,
@@ -2620,7 +2720,7 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
       polyvec_l2sqr (l2sqr, z4);
       if (int_gt (l2sqr, params->Bz4)){
         printf("************ error-z 3.2\n");
-        // goto ret;
+        goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
       }
     }
     if (add_ARP > 0)      
@@ -2629,7 +2729,7 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
       polyvec_l2sqr (l2sqr, z5);
       if (int_gt (l2sqr, add_param->Bz5)){
         printf("************ error-z 3.3\n");
-        // goto ret;
+        goto ret; /* C2 (c2-port): restored; the artifact skipped this check */
       }
       
     }
@@ -5742,6 +5842,51 @@ ret:
  * Hash the seed of the public parameters and the substatements to
  * obtain a hash of the public parameters and the statement.
  */
+/* C2 (c2-port): absorb lether_ctx and the decryption statement (barC,
+   bar_ct, delat_h, delat_m, sf_elem) into hstate. */
+static void
+__lnp_absorb_ctx_and_dec (shake128_state_t hstate,
+                          lnp_tbox_params_srcptr params)
+{
+  polyring_srcptr Rq = params->tbox->ring;
+  int_srcptr q = Rq->q;
+  const unsigned int log2q = Rq->log2q;
+  const unsigned int d = Rq->d;
+  const unsigned int npolys = polymat_get_nrows (barC) * polymat_get_ncols (barC)
+                              + polyvec_get_nelems (bar_ct)
+                              + polyvec_get_nelems (delat_h)
+                              + polyvec_get_nelems (delat_m) + 1;
+  const size_t buflen = CEIL (npolys * d * log2q, 8) + 1;
+  coder_state_t cstate;
+  size_t len;
+  uint8_t *buf;
+
+  buf = _alloc (buflen);
+
+  polymat_redp (barC, barC);
+  polyvec_redp (bar_ct, bar_ct);
+  polyvec_redp (delat_h, delat_h);
+  polyvec_redp (delat_m, delat_m);
+  poly_redp (sf_elem, sf_elem);
+
+  coder_enc_begin (cstate, buf);
+  coder_enc_urandom4 (cstate, barC, q, log2q);
+  coder_enc_urandom3 (cstate, bar_ct, q, log2q);
+  coder_enc_urandom3 (cstate, delat_h, q, log2q);
+  coder_enc_urandom3 (cstate, delat_m, q, log2q);
+  coder_enc_urandom2 (cstate, sf_elem, q, log2q);
+  coder_enc_end (cstate);
+  len = coder_get_offset (cstate);
+  ASSERT_ERR (len % 8 == 0);
+  ASSERT_ERR (len / 8 <= buflen);
+  len >>= 3;
+
+  shake128_absorb (hstate, lether_ctx, 32);
+  shake128_absorb (hstate, buf, len);
+
+  _free (buf, buflen);
+}
+
 static void
 __lnp_hash_pp_and_statement (__lnp_state_t state, uint8_t hash[32])
 {
@@ -5755,6 +5900,8 @@ __lnp_hash_pp_and_statement (__lnp_state_t state, uint8_t hash[32])
   shake128_absorb (hstate, state->ppseed, 32);
   if (nprime > 0)
     shake128_absorb (hstate, state->hash_arp, 32);
+  if (add_tbox_para->ring_off)
+    __lnp_absorb_ctx_and_dec (hstate, params);
   shake128_squeeze (hstate, hash, 32);
   shake128_clear (hstate);
 }

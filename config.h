@@ -2,7 +2,19 @@
  * TARGET: GENERIC, AMD64
  * Architecture target.
  */
+#if defined(__x86_64__) || defined(_M_X64)
 #define TARGET TARGET_AMD64
+#else
+#define TARGET TARGET_GENERIC
+#endif
+
+/*
+ * c2-port: HEXL is x86-64 only. Elsewhere poly.c and lazer.h use the C NTT
+ * in src/ntt.c. Set here so that every file including lazer.h sees it.
+ */
+#if !(defined(__x86_64__) || defined(_M_X64)) && !defined(LAZER_PORTABLE_NTT)
+#define LAZER_PORTABLE_NTT
+#endif
 
 /*
  * RNG: SHAKE128, AES256CTR

@@ -49,11 +49,15 @@ lazer_init (void)
 
       for (i = 0; i < NMODULI_D64; i++)
         {
+#ifndef LAZER_PORTABLE_NTT
           hexl_ntt_d64[i] = hexl_ntt_alloc (64, moduli_d64[i]->p);
+#endif
         }
       for (i = 0; i < NMODULI_D128; i++)
         {
+#ifndef LAZER_PORTABLE_NTT
           hexl_ntt_d128[i] = hexl_ntt_alloc (128, moduli_d128[i]->p);
+#endif
         }
     }
 }
@@ -65,11 +69,15 @@ lazer_fini (void)
 
   for (i = 0; i < NMODULI_D64; i++)
     {
+#ifndef LAZER_PORTABLE_NTT
       hexl_ntt_free (hexl_ntt_d64[i]);
+#endif
     }
   for (i = 0; i < NMODULI_D128; i++)
     {
+#ifndef LAZER_PORTABLE_NTT
       hexl_ntt_free (hexl_ntt_d128[i]);
+#endif
     }
 }
 
