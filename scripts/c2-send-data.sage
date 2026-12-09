@@ -2,7 +2,7 @@
 # (see c2-send-codegen.sage), for the demo. Rewritten from
 # demos/Lether/generate-demo-data.sage with the ring and the tag removed.
 #
-# Usage: sage c2-send-data.sage <N> <t> <r_stddev> <y_stddev> <out data.h> <seed> [m] [n]
+# Usage: sage c2-send-data.sage <N> <t> <r_stddev> <y_stddev> <out data.h> <seed> [m] [n] [q]
 #   recipient 0 = sender (sigma -1), 1 = destination, 2 = issuer,
 #   3 = auditor (sigma +1).
 # Every recipient has a real key pair. The script checks that each part
@@ -23,7 +23,7 @@ seed = int(sys.argv[6])
 random.seed(seed)
 set_random_seed(seed)
 
-q = 70368744177829
+q = int(sys.argv[9]) if len(sys.argv) > 9 else 70368744177829
 d = 64
 m = int(sys.argv[7]) if len(sys.argv) > 7 else 30
 n = int(sys.argv[8]) if len(sys.argv) > 8 else 26

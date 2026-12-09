@@ -41,8 +41,12 @@ if not 'n_cols' in globals():
 # no linkable tag
 n_prime = 0
 
-q_target_log2 = 46
-q_ = 70368744177829          # the prime the tbox codegen picks for log2q 46
+# C2.1c-2 step 4: a relation script may set q_target_log2 and q_ (the
+# prime the tbox codegen picks for it); the default is log2q 46
+if not 'q_target_log2' in globals():
+    q_target_log2 = 46
+if not 'q_' in globals():
+    q_ = 70368744177829      # the prime the tbox codegen picks for log2q 46
 
 length2 = ceil(log(round(q_ / (2 * eval_t + 2)), 2))
 length = ceil(log(2 * eval_t + 1, 2))
