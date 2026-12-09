@@ -203,7 +203,7 @@ notes = []
 sk_s, sk_e, pk_s = keypair()
 arrays += [("A_", flat([A[i][j] for i in range(m) for j in range(n)])),
            ("AT_", flat([A[j][i] for i in range(n) for j in range(m)])),
-           ("pk_", flat(pk_s)), ("sks_", flat(sk_s))]
+           ("pk_", flat(pk_s)), ("sks_", flat(sk_s)), ("ske_", flat(sk_e))]
 _, _, r_sd2, y_sd2 = gauss_params(2)
 
 

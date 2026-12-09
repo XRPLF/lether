@@ -5,6 +5,8 @@
  * (1 send, 2 refresh, 3 convertback, 4 clawback, 5 register) and the
  * relation's data.h on the include path; linked against liblether.a only.
  *
+ * selftest gen <proof dir> <n>
+ *   writes n proofs made with their coins (coins_of) to the directory
  * selftest <proof dir> <n>
  *   every stored proof verifies through the API with its statement given in
  *   [0, q); each proof made again with its coins has the same bytes; the
@@ -99,6 +101,10 @@ setup (void)
   st.ctx = ctx;
   st.key = in_range (pk_, POLYS (pk_) * LETHER_D);
   put (sks_, LETHER_M, lay->sk_col);
+#if LETHER_REL_ID == 5
+  /* the register witness is (s, e) */
+  put (ske_, LETHER_N, lay->sk_col + LETHER_M);
+#endif
 
 #if LETHER_REL_ID == 1 || LETHER_REL_ID == 2
   keys = in_range (B_, POLYS (B_) * LETHER_D);
@@ -173,6 +179,26 @@ refuse_with (int64_t *cell, int64_t step, const uint8_t *p, size_t len,
 int
 main (int argc, char **argv)
 {
+  if (argc == 4 && strcmp (argv[1], "gen") == 0)
+    {
+      uint8_t coins[32];
+      uint8_t *proof = malloc (LETHER_MAX_PROOF_BYTES * 2);
+      setup ();
+      for (int i = 0; i < atoi (argv[3]); i++)
+        {
+          size_t len = 0;
+          char fn[1024];
+          coins_of (coins, i);
+          if (!FN (prove) (&st, witness, coins, proof, &len))
+            return 1;
+          snprintf (fn, sizeof fn, "%s/proof-%03d.bin", argv[2], i);
+          FILE *f = fopen (fn, "wb");
+          if (f == NULL || fwrite (proof, 1, len, f) != len)
+            return 1;
+          fclose (f);
+        }
+      return 0;
+    }
   if (argc < 3)
     return 2;
   const char *dir = argv[1];

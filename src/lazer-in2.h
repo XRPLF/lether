@@ -602,6 +602,10 @@ typedef struct
 } add_lnp_tbox_params_struct;
 #define REL_NO_DEC 1   /* no verifiable decryption equation */
 #define REL_NO_RANGE 2 /* no balance range equation */
+/* C2.4: the key equations [A^T | I](s; e) = pk, exact over R_q, with s at
+   sk_index and e right after it (num_m polynomials later); the equations
+   read lether_keyAT and lether_keyPk (lin-proofs.c) */
+#define REL_KEY_EXACT 4
 typedef add_lnp_tbox_params_struct add_lnp_tbox_params_t[1];
 typedef const add_lnp_tbox_params_struct *add_lnp_tbox_params_srcptr;
 

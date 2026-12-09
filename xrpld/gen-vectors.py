@@ -12,11 +12,18 @@ little-endian into 352 bytes. A vector is the concatenation, in this order:
   convertback  holder key, spending (u, v), amount (4 bytes LE), proof
   clawback     issuer key, mirror (u, v), message (1 poly), proof
   register     key, proof
-  convert      holder key, issuer key, amount (4 bytes LE), randomness
-               (r, e_u, y_1, y_2), encryption (c, 2 parts)
+  register with a key error (small, large)
+               key, proof: pk = A^T s + e with e[0] = 2 (small) or e = +-120
+               on every coefficient (large), each proved by the register
+               relation before C2.4 step 0b (approximate range proof on the
+               key error), which the exact relation must refuse
 The context hash of every proof is bytes 0xC2 ^ i (tools/c2c/relbench.c).
+The key-error files <name>.h and <name>.bin are written by gen17b.c, built on
+the port at e22a6e7 (alphanet/evidence/2026-12-08-confidential-lattice/
+c2-key-error/).
 
-Usage: gen-vectors.py <port src dir> <runs dir> <out1.cpp> <out2.cpp> <commit>
+Usage: gen-vectors.py <port src dir> <runs dir> <key-error dir> <out1.cpp>
+       <out2.cpp> <commit>
 """
 import base64
 import re
@@ -30,7 +37,7 @@ T = 23
 BITS = 44
 DELTA = (2 * Q + (2 * T + 2)) // (2 * (2 * T + 2))
 
-src, runs, out1, out2, commit = sys.argv[1:6]
+src, runs, keyerr, out1, out2, commit = sys.argv[1:7]
 
 
 def arrays(path):
@@ -115,13 +122,12 @@ vectors["Clawback"] = (
     + pack(polys(d["msg_"], 1)) + proof(runs + "/rel-q43/clawback-q43/proofs"))
 
 d = arrays(src + "/demos/register-q43/data.h")
-vectors["Register"] = pack(polys(d["pk_"], N)) + proof(runs + "/rel-q43/register-q43/proofs")
+vectors["Register"] = pack(polys(d["pk_"], N)) + proof(runs + "/c24/register-q43/proofs")
 
-d = arrays(src + "/demos/convert-q43/data.h")
-vectors["Convert"] = (
-    pack(polys(d["B_"], 2 * N)) + amount_of(d["amount_bits_"]).to_bytes(4, "little")
-    + pack(polys(d["r_"], N) + polys(d["eu_"], M) + polys(d["y_"], 2))
-    + pack(polys(d["c_"], M) + polys(d["ct_"], 2)))
+for name in ("small", "large"):
+    d = arrays(keyerr + "/" + name + ".h")
+    vectors["Register" + name.capitalize() + "KeyError"] = (
+        pack(polys(d["pk_"], N)) + open(keyerr + "/" + name + ".bin", "rb").read())
 
 
 def write(path, names):
@@ -143,6 +149,6 @@ def write(path, names):
 
 
 write(out1, ["Send", "Refresh"])
-write(out2, ["ConvertBack", "Clawback", "Register", "Convert"])
+write(out2, ["ConvertBack", "Clawback", "Register", "RegisterSmallKeyError", "RegisterLargeKeyError"])
 for k, v in vectors.items():
     print(k, len(v))

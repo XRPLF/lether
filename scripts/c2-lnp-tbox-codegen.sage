@@ -135,7 +135,9 @@ alpha3 = mp.sqrt(sum(([x ** 2 for x in B])) + (nbin + Z)*d)
 if alpha3 == 0:
     alpha3 = 1    
 
-approx_proof = 1
+# C2.4: a relation without an approximate range proof sets approx_proof 0
+if not 'approx_proof' in globals():
+    approx_proof = 1
 if not 'r_stddev' in globals():
     r_stddev = 6.36
 if not 'y_stddev' in globals():

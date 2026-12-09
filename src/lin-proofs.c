@@ -21,6 +21,66 @@ extern poly_t sf_elem;
    transaction context and one balance ciphertext. */
 uint8_t lether_ctx[32];
 
+/* C2.4 (c2-port): the statement of REL_KEY_EXACT, set by the caller:
+   A^T (num_n x num_m polynomials) and pk (num_n polynomials). */
+polymat_t lether_keyAT;
+polyvec_t lether_keyPk;
+
+/* Append the num_n key equations sum_k AT[i][k] s_k + e_i - pk_i = 0 at
+   slot first of the equation lists; return the next free slot. */
+static unsigned int
+__lnp_key_equations (spolymat_ptr R2[], spolyvec_ptr r1[], poly_ptr r0[],
+                     unsigned int first, unsigned int np, polyring_srcptr Rq,
+                     const add_lnp_tbox_params_t add_param)
+{
+  const unsigned int num_m = add_param->num_m;
+  const unsigned int num_n = add_param->num_n;
+  const unsigned int s_index = add_param->sk_index;
+  const unsigned int e_index = s_index + num_m;
+  unsigned int i, k;
+  poly_ptr poly;
+
+  for (i = 0; i < num_n; i++)
+    {
+      R2[first + i] = NULL;
+
+      r1[first + i] = _alloc (sizeof (spolyvec_t));
+      spolyvec_alloc (r1[first + i], Rq, np, np);
+      spolyvec_set_empty (r1[first + i]);
+      for (k = 0; k < num_m; k++)
+        {
+          poly = spolyvec_insert_elem (r1[first + i], 2 * (s_index + k));
+          poly_set (poly, polymat_get_elem (lether_keyAT, i, k));
+        }
+      poly = spolyvec_insert_elem (r1[first + i], 2 * (e_index + i));
+      poly_set_one (poly);
+      r1[first + i]->sorted = 1;
+
+      r0[first + i] = _alloc (sizeof (poly_t));
+      poly_alloc (r0[first + i], Rq);
+      poly_set (r0[first + i], polyvec_get_elem (lether_keyPk, i));
+      poly_neg_self (r0[first + i]);
+    }
+  return first + num_n;
+}
+
+static void
+__lnp_key_equations_free (spolyvec_ptr r1[], poly_ptr r0[], unsigned int first,
+                          unsigned int count)
+{
+  unsigned int i;
+
+  for (i = first; i < first + count; i++)
+    {
+      spolyvec_free (r1[i]);
+      _free (r1[i], sizeof (spolyvec_t));
+      r1[i] = NULL;
+      poly_free (r0[i]);
+      _free (r0[i], sizeof (poly_t));
+      r0[i] = NULL;
+    }
+}
+
 
 #if DEBUGINFO == DEBUGINFO_ENABLED
 #if 0
@@ -298,11 +358,13 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   const unsigned int num_n = add_param->num_n;
   const unsigned int bin_h_index = add_param->bin_h_index;
   const unsigned int bin_m_index = add_param->bin_m_index;
-  unsigned int n_equ;
+  const unsigned int nkey
+      = (add_param->rel_flags & REL_KEY_EXACT) ? add_param->num_n : 0;
+  unsigned int n_equ, key_first = 0;
   unsigned int i;
-  spolymat_ptr R2prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], R2primei;
-  spolyvec_ptr r1prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], r1primei;
-  poly_ptr r0prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], r0primei;
+  spolymat_ptr R2prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], R2primei;
+  spolyvec_ptr r1prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], r1primei;
+  poly_ptr r0prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], r0primei;
   spolymat_ptr R2prime_sz2[lambda / 2];
   spolyvec_ptr r1prime_sz2[lambda / 2];
   poly_ptr r0prime_sz2[lambda / 2];
@@ -1088,11 +1150,19 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
     n_equ += bit_proof + nRec + 1;
   if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
     n_equ += 1;
+  if (nkey > 0)
+    {
+      key_first = n_equ;
+      n_equ = __lnp_key_equations (R2prime_sz, r1prime_sz, r0prime_sz,
+                                   key_first, np, Rq, add_param);
+    }
   
   DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "call many_prove");
   lnp_quad_many_prove (hash, tB, c, z1, z21, hint, s1, m, s2, tA2, A1, A2prime,
                        Bprime, R2prime_sz, r1prime_sz, n_equ,
                        seed_cont2, quad);
+  if (nkey > 0)
+    __lnp_key_equations_free (r1prime_sz, r0prime_sz, key_first, nkey);
 
   
   /* free schwarz-zippel accumulators and the 2 other eqs */
@@ -1138,11 +1208,11 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   spolyvec_free (r1t);
   poly_free (r0t);
 
-  if (Ds != NULL)
+  if (nprime > 0 && Ds != NULL)
     polymat_free (oDs);
-  if (l > 0 && Dm != NULL)
+  if (nprime > 0 && l > 0 && Dm != NULL)
     polymat_free (oDm);
-  if (u != NULL)
+  if (nprime > 0 && u != NULL)
     polyvec_free (ou);
 
   spolyvec_free (u0);
@@ -1199,11 +1269,14 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
   const unsigned int num_n = add_param->num_n;
   const unsigned int bin_h_index = add_param->bin_h_index;
   const unsigned int bin_m_index = add_param->bin_m_index;
+  const unsigned int nkey
+      = (add_param->rel_flags & REL_KEY_EXACT) ? add_param->num_n : 0;
+  unsigned int key_first = 0, key_built = 0;
   
   
-  spolymat_ptr R2prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], R2primei;
-  spolyvec_ptr r1prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], r1primei;
-  poly_ptr r0prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1], r0primei;
+  spolymat_ptr R2prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], R2primei;
+  spolyvec_ptr r1prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], r1primei;
+  poly_ptr r0prime_sz[lambda / 2 + 2*2 + bit_proof + nRec + 1 + nkey], r0primei;
   const unsigned int np = 2 * (m1 + Z + quad->l);
   const unsigned int n_ = 2 * (m1 + Z + quad_eval->l);
   spolymat_ptr R2prime_sz2[lambda / 2];
@@ -1849,6 +1922,13 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
     n_equ += bit_proof + nRec + 1;
   if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
     n_equ += 1;
+  if (nkey > 0)
+    {
+      key_first = n_equ;
+      n_equ = __lnp_key_equations (R2prime_sz, r1prime_sz, r0prime_sz,
+                                   key_first, np, Rq, add_param);
+      key_built = 1;
+    }
 
   b = lnp_quad_many_verify (hash, c, z1, z21, hint, tA1, tB, A1, A2prime,
                             Bprime, R2prime_sz, r1prime_sz, r0prime_sz,
@@ -1862,6 +1942,8 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
 
   b = 1;
 ret:
+  if (key_built)
+    __lnp_key_equations_free (r1prime_sz, r0prime_sz, key_first, nkey);
   /* free schwarz zippel accumulators and the 2 other qs */
   for (i = 0; i < lambda / 2 + 2; i++)
     {
@@ -1901,11 +1983,11 @@ ret:
   spolyvec_free (r1t);
   poly_free (r0t);
 
-  if (Ds != NULL)
+  if (nprime > 0 && Ds != NULL)
     polymat_free (oDs);
-  if (l > 0 && Dm != NULL)
+  if (nprime > 0 && l > 0 && Dm != NULL)
     polymat_free (oDm);
-  if (u != NULL)
+  if (nprime > 0 && u != NULL)
     polyvec_free (ou);
 
   spolyvec_free (u0);
@@ -1999,6 +2081,9 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
   polyvec_alloc (z3_, Rq, 256 / d);
   polyvec_alloc (z4_, Rq, 256 / d);
   polyvec_alloc (z5_, Rq, 256 / d);
+  /* C2.4: a part without its range proof is encoded as zero */
+  polyvec_set_zero (z4_);
+  polyvec_set_zero (z5_);
 
   polyvec_alloc (tmp_polyvec, Rq, MAX (nex, nprime));
 
@@ -2291,6 +2376,9 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
         intvec_set_elem_i64 (coeffs, d / 2, beta4);
         intvec_set_elem_i64 (coeffs, 0, beta4);
       }
+      else
+        /* no s4: the equation beta4^2 = 1 is still proved, so beta4 = 1 */
+        intvec_set_elem_i64 (coeffs, d / 2, 1);
       if (nex > 0)
         intvec_set_elem_i64 (coeffs, 0, beta3);
 
@@ -2714,6 +2802,23 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
       polyvec_get_subvec (tbeta2, tB, l + loff + 256 / d + 1, 1, 1);
       polyvec_mod (tbeta2, tbeta2);
       polyvec_redp (tbeta2, tbeta2);
+    }
+
+  /* C2.4: a part without its range proof must be zero, so that each
+     proof has one encoding */
+  if (nprime == 0)
+    {
+      polyvec_fromcrt (z4);
+      polyvec_l2sqr (l2sqr, z4);
+      if (!int_eqzero (l2sqr))
+        goto ret;
+    }
+  if (add_ARP == 0)
+    {
+      polyvec_fromcrt (z5);
+      polyvec_l2sqr (l2sqr, z5);
+      if (!int_eqzero (l2sqr))
+        goto ret;
     }
 
   /* check  bounds */
@@ -5272,7 +5377,7 @@ ___schwartz_zippel_accumulate_z3 (
 
       r1tptr[0] = r1t;
 
-      for (i = 0; i < loff4; i++)
+      for (i = 0; i < loff3; i++)
         {
           poly = spolyvec_insert_elem (r1t, iy3 + 1 + 2 * i);
           for (j = 0; j < d; j++)
@@ -5943,6 +6048,31 @@ __lnp_absorb_ctx_and_dec (shake128_state_t hstate,
   _free (buf, buflen);
 }
 
+/* C2.4 (c2-port): absorb the public key of the REL_KEY_EXACT statement;
+   A^T is a protocol constant and is not absorbed. */
+static void
+__lnp_absorb_key (shake128_state_t hstate, lnp_tbox_params_srcptr params)
+{
+  polyring_srcptr Rq = params->tbox->ring;
+  int_srcptr q = Rq->q;
+  const unsigned int log2q = Rq->log2q;
+  const unsigned int d = Rq->d;
+  const size_t buflen
+      = CEIL (polyvec_get_nelems (lether_keyPk) * d * log2q, 8) + 1;
+  coder_state_t cstate;
+  size_t len;
+  uint8_t *buf;
+
+  buf = _alloc (buflen);
+  polyvec_redp (lether_keyPk, lether_keyPk);
+  coder_enc_begin (cstate, buf);
+  coder_enc_urandom3 (cstate, lether_keyPk, q, log2q);
+  coder_enc_end (cstate);
+  len = coder_get_offset (cstate) >> 3;
+  shake128_absorb (hstate, buf, len);
+  _free (buf, buflen);
+}
+
 static void
 __lnp_hash_pp_and_statement (__lnp_state_t state, uint8_t hash[32])
 {
@@ -5960,6 +6090,8 @@ __lnp_hash_pp_and_statement (__lnp_state_t state, uint8_t hash[32])
     shake128_absorb (hstate, lether_ctx, 32);
   else if (add_tbox_para->ring_off)
     __lnp_absorb_ctx_and_dec (hstate, params);
+  if (add_tbox_para->rel_flags & REL_KEY_EXACT)
+    __lnp_absorb_key (hstate, params);
   shake128_squeeze (hstate, hash, 32);
   shake128_clear (hstate);
 }

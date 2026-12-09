@@ -15,12 +15,17 @@
 #             0: it is public and folded into sf (Clawback)
 #   has_range 1: the balance range equation on bin_m and bin_bal
 #   eval_t, r_stddev, y_stddev    from c2-mmpke-params.sage
+#   key_exact 1: the register relation of C2.4: witness (s, e), both
+#             binary, and the exact equations [A^T | I](s; e) = pk
+#             (REL_KEY_EXACT in lin-proofs.c); no approximate range proof
 #
 # Witness layout (polynomials), each part only when its flag is set:
-#   r (n) | sk (m) | mp | bin_h (length2) | bin_m (length) | bin_bal
+#   r (n) | sk (m) | e (n, key_exact) | mp | bin_h (length2) | bin_m (length) | bin_bal
 # Rows of the linear statement:
 #   Id (n) | A (m) | A^T (n) | B (N)      (has_enc)
 #   A^T (n)                              (no encryption)
+#   none                                 (key_exact: the key rows are exact
+#                                         equations, not statement rows)
 # The rows before B are the first ARP, the B rows the second ARP.
 
 import sys
@@ -40,6 +45,8 @@ if not 'r_stddev' in globals():
     r_stddev = 6.364
 if not 'y_stddev' in globals():
     y_stddev = 1
+if not 'key_exact' in globals():
+    key_exact = 0
 
 n_prime = 0
 
@@ -63,6 +70,10 @@ if has_enc:
     col += n_cols
 sk_index = col
 col += m_rows
+key_e_index = 0
+if key_exact:
+    key_e_index = col
+    col += n_cols
 mp_index = 0
 if has_mp:
     mp_index = col
@@ -82,14 +93,18 @@ if has_range:
 ncols = col
 
 nfixed = (n_cols + m_rows + n_cols) if has_enc else 0
-nrows = nfixed + (num_rec if has_enc else n_cols)
+nrows = nfixed + (num_rec if has_enc else (0 if key_exact else n_cols))
 
-num_norm = 2
+# key_exact has no approximate range proof: one norm proof (binary)
+num_norm = 1 if key_exact else 2
+approx_proof = 0 if key_exact else 1
 add_ARP = 1 if has_enc else 0
 
 REL_NO_DEC = 1
 REL_NO_RANGE = 2
-rel_flags = (0 if has_dec else REL_NO_DEC) | (0 if has_range else REL_NO_RANGE)
+REL_KEY_EXACT = 4
+rel_flags = (0 if has_dec else REL_NO_DEC) | (0 if has_range else REL_NO_RANGE) \
+    | (REL_KEY_EXACT if key_exact else 0)
 
 bit_proof = 0
 bit_length = 0
@@ -140,8 +155,11 @@ l = 0
 gauss_l2 = sqrt(n_cols * d * (r_stddev * 1.6) ** 2) if has_enc else 0
 alpha = ceil(gauss_l2 + (ncols - (n_cols if has_enc else 0)) * d + 2)
 
-# without an encryption the first ARP is ||A^T sk - pk|| = ||e||, e binary
-if not has_enc:
+# Without an encryption the first ARP proves only ||A^T sk - pk|| <= psi
+# alpha4, an approximate bound. alpha4 = sqrt(n d) is the honest ||e|| of a
+# registered key: e is binary by the register relation's exact equations
+# (key_exact), not by this ARP.
+if not has_enc and not key_exact:
     alpha4_override = sqrt(n_cols * d)
 
 verbose = 1
@@ -203,7 +221,9 @@ if not is_send:
 #define REL_BINH_COL {bin_h_index}
 #define REL_BINM_COL {bin_m_index}
 #define REL_BAL_COL {bin_bal_index}
-#define REL_NFIXED {nfixed if has_enc else n_cols}
+#define REL_NFIXED {nfixed if has_enc else (0 if key_exact else n_cols)}
 #define REL_FLAGS {rel_flags}
+#define REL_HAS_KEY_EQ {int(key_exact)}
+#define REL_KEY_E_COL {key_e_index}
 """
 printc(out)

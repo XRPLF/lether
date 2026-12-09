@@ -96,3 +96,20 @@ lether_encrypt (const int64_t *keys, unsigned int nparts, const int64_t *r,
         v[i * LETHER_D + k] = modq (acc[k]);
     }
 }
+
+LETHER_API void
+lether_public_key (const int64_t *s, const int64_t *e, int64_t *pk)
+{
+  __int128 acc[LETHER_D];
+
+  for (unsigned int i = 0; i < LETHER_N; i++)
+    {
+      for (unsigned int k = 0; k < LETHER_D; k++)
+        acc[k] = e[i * LETHER_D + k];
+      for (unsigned int j = 0; j < LETHER_M; j++)
+        mul_acc (acc, &lether_pp_A[(j * LETHER_N + i) * LETHER_D],
+                 &s[j * LETHER_D]);
+      for (unsigned int k = 0; k < LETHER_D; k++)
+        pk[i * LETHER_D + k] = modq (acc[k]);
+    }
+}

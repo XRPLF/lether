@@ -30,6 +30,10 @@
 #define REL_NFIXED (2 * REL_NUM_N + REL_NUM_M)
 #endif
 
+#ifndef REL_HAS_KEY_EQ /* every relation before C2.4's register */
+#define REL_HAS_KEY_EQ 0
+#endif
+
 #if REL_NUM_M != LETHER_M || REL_NUM_N != LETHER_N || REL_EVAL_T != LETHER_T  \
     || REL_Q != LETHER_Q
 #error "the relation's parameters differ from lether.h"
@@ -92,8 +96,10 @@ rel_init (void)
     memcpy (rel_ring, r, sizeof (rel_ring));
   }
 
-  rel_scratch = malloc (sizeof (int64_t) * LETHER_D * (size_t)REL_NROWS
-                    * (REL_NUM_N > REL_NUM_M ? REL_NUM_N : REL_NUM_M));
+  /* room for the statement rows, and for A^T (LETHER_N rows) */
+  rel_scratch = malloc (sizeof (int64_t) * LETHER_D
+                        * (size_t)(REL_NROWS > LETHER_N ? REL_NROWS : LETHER_N)
+                        * (REL_NUM_N > REL_NUM_M ? REL_NUM_N : REL_NUM_M));
   if (rel_scratch == NULL)
     return 0;
 
@@ -133,6 +139,15 @@ rel_init (void)
 #endif
       polymat_set_i64 (sm, coeff);
     }
+#elif REL_HAS_KEY_EQ
+  /* no statement rows: the key equations [A^T | I](s; e) = pk are exact
+     (REL_KEY_EXACT) and read A^T and pk from here */
+  /* on the proof's ring: the equations multiply them in CRT form */
+  polymat_alloc (lether_keyAT, paramsTP->tbox_params->tbox->ring, LETHER_N,
+                 LETHER_M);
+  polyvec_alloc (lether_keyPk, paramsTP->tbox_params->tbox->ring, LETHER_N);
+  lether_transpose_A (rel_scratch);
+  polymat_set_i64 (lether_keyAT, rel_scratch);
 #else
   /* rows A^T (n) */
   lether_transpose_A (rel_scratch);
@@ -183,6 +198,9 @@ rel_set_statement (const lether_statement *st)
       }
   polyvec_get_subvec (sub, rel_stmtT, 2 * LETHER_N + LETHER_M, REL_NUM_REC, 1);
   polyvec_set_coeffvec_i64 (sub, rel_scratch);
+#elif REL_HAS_KEY_EQ
+  rel_reduce (rel_scratch, st->key, LETHER_N);
+  polyvec_set_coeffvec_i64 (lether_keyPk, rel_scratch);
 #else
   rel_reduce (rel_scratch, st->key, LETHER_N);
   polyvec_get_subvec (sub, rel_stmtT, 0, LETHER_N, 1);

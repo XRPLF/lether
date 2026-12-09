@@ -94,7 +94,9 @@ typedef struct
      clawback     ctx key dec_u dec_v msg
                   dec decrypts to msg under the secret of key
      register     ctx key
-                  key is A^T s + e with s and e binary */
+                  key is A^T s + e with s and e binary, as exact equations
+                  over R_q; the witness is s (LETHER_M polynomials, at
+                  sk_col) and then e (LETHER_N) */
 #define LETHER_RELATION(name)                                                 \
   LETHER_API int lether_##name##_verify (const lether_statement *st,          \
                                          const uint8_t *proof, size_t len);   \
@@ -119,6 +121,11 @@ LETHER_API void lether_encrypt (const int64_t *keys, unsigned int nparts,
                                 const int64_t *r, const int64_t *eu,
                                 const int64_t *y, const int64_t *msg,
                                 int64_t *c, int64_t *v);
+
+/* The public key of a secret (s, e): pk = A^T s + e, reduced to [0, q).
+   s is LETHER_M and e LETHER_N polynomials. */
+LETHER_API void lether_public_key (const int64_t *s, const int64_t *e,
+                                   int64_t *pk);
 
 /* round(q / (2t + 2)) */
 LETHER_API int64_t lether_delta (void);
