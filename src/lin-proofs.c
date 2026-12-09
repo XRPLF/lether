@@ -865,7 +865,7 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   // C2 (c2-port), ring_off: verifiable decryption without a ring,
   // <barC, sk> + bar_ct + sum delta_h * bin_h + sum delta_m * bin_m + sf = 0
   // (barC = u', bar_ct = -v' of the sender's balance after the transfer).
-  if (add_param->ring_off)
+  if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
   {
     int j;
     i = lambda / 2 + 2 + 2 * add_ARP;
@@ -926,7 +926,7 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
           u2, t0, t1, t2);
     }
     
-  if (nprime > 0)
+  if (nprime > 0 && add_ARP > 0)
     {
       DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "schwarz-zippel beta4 evalqs");
       ___schwartz_zippel_accumulate_beta5 (
@@ -960,6 +960,7 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
   STOPWATCH_START (stopwatch_lnp_tbox_prove_sz_l2, "_lnp_tbox_prove_sz_l2");
 
       DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "schwarz-zippel l2 evalqs");
+  if (!(add_param->rel_flags & REL_NO_RANGE))
   ___schwartz_zippel_accumulate_range (
       R2prime_sz, r1prime_sz, r0prime_sz, R2prime_sz2, r1prime_sz2,
       r0prime_sz2, R2t, r1t, r0t, Es, Es_nrows, Em, Em_nrows, hash,
@@ -976,7 +977,7 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
           r0prime_sz2, R2t, r1t, r0t, Ds, Dm, u, oDs, oDm, z4, hash0, // XXX why hash0 needed ??
           lambda * (3 * (d - 1) + 2 + 1), params, u0, u1, t0, t1, add_param);
     }
-  if (nprime > 0)
+  if (nprime > 0 && add_ARP > 0)
     {
       DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "schwarz-zippel z4 evalqs");
       ___schwartz_zippel_accumulate_z5 (
@@ -1085,7 +1086,7 @@ _lnp_tbox_prove (uint8_t hash[32], polyvec_t tB, polyvec_t h, poly_t c,
     n_equ = lambda / 2 + 2;
   if (bit_proof > 0)
     n_equ += bit_proof + nRec + 1;
-  if (add_param->ring_off)
+  if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
     n_equ += 1;
   
   DEBUG_PRINTF (DEBUG_LEVEL >= 2, "%s", "call many_prove");
@@ -1585,7 +1586,7 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
   // C2 (c2-port), ring_off: verifiable decryption without a ring,
   // <barC, sk> + bar_ct + sum delta_h * bin_h + sum delta_m * bin_m + sf = 0
   // (barC = u', bar_ct = -v' of the sender's balance after the transfer).
-  if (add_param->ring_off)
+  if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
   {
     int j;
     i = lambda / 2 + 2 + 2 * add_ARP;
@@ -1737,7 +1738,7 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
           u2, t0, t1, t2);
     }
 
- if (nprime > 0)
+ if (nprime > 0 && add_ARP > 0)
     {
       ___schwartz_zippel_accumulate_beta5 (
           R2prime_sz, r1prime_sz, r0prime_sz, R2prime_sz2, r1prime_sz2,
@@ -1767,6 +1768,7 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
   STOPWATCH_STOP (stopwatch_lnp_tbox_verify_sz_bin);
   STOPWATCH_START (stopwatch_lnp_tbox_verify_sz_l2, "_lnp_tbox_verify_sz_l2");
 
+  if (!(add_param->rel_flags & REL_NO_RANGE))
   ___schwartz_zippel_accumulate_range (
       R2prime_sz, r1prime_sz, r0prime_sz, R2prime_sz2, r1prime_sz2,
       r0prime_sz2, R2t, r1t, r0t, Es, Es_nrows, Em, Em_nrows, hash,
@@ -1781,7 +1783,7 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
           r0prime_sz2, R2t, r1t, r0t, Ds, Dm, u, oDs, oDm, z4, hash0,
           lambda * (3 * (d - 1) + 2 + 1), params, u0, u1, t0, t1, add_param);
     }
-  if (nprime > 0)
+  if (nprime > 0 && add_ARP > 0)
     {
       ___schwartz_zippel_accumulate_z5 (
           R2prime_sz, r1prime_sz, r0prime_sz, R2prime_sz2, r1prime_sz2,
@@ -1845,7 +1847,7 @@ _lnp_tbox_verify (uint8_t hash[32], polyvec_t h, poly_t c, polyvec_t z1,
   
   if (bit_proof > 0)
     n_equ += bit_proof + nRec + 1;
-  if (add_param->ring_off)
+  if (add_param->ring_off && !(add_param->rel_flags & REL_NO_DEC))
     n_equ += 1;
 
   b = lnp_quad_many_verify (hash, c, z1, z21, hint, tA1, tB, A1, A2prime,
@@ -2012,8 +2014,12 @@ __lnp_tbox_compute_z345 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
   polyvec_get_subvec (beta, m, l + t_loff, 1, 1);
   polyvec_set_zero (beta);
 
-  polyvec_get_subvec (beta2, m, l + t_loff + 256 / d + 1, 1, 1);
-  polyvec_set_zero (beta2);
+  /* C2.1c-2: beta2 exists only with a second ARP */
+  if (add_ARP > 0)
+    {
+      polyvec_get_subvec (beta2, m, l + t_loff + 256 / d + 1, 1, 1);
+      polyvec_set_zero (beta2);
+    }
 
   polyvec_get_subvec (s21, s2, 0, m2 - kmsis, 1);
 
@@ -2685,9 +2691,12 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
       polyvec_mod (ty4, ty4);
       polyvec_redp (ty4, ty4);
 
-      polyvec_get_subvec (ty5, tB, l + loff + 256 / d + 1, 256 / d, 1);
-      polyvec_mod (ty5, ty5);
-      polyvec_redp (ty5, ty5);
+      if (add_ARP > 0) /* C2.1c-2: ty5 exists only with a second ARP */
+        {
+          polyvec_get_subvec (ty5, tB, l + loff + 256 / d + 1, 256 / d, 1);
+          polyvec_mod (ty5, ty5);
+          polyvec_redp (ty5, ty5);
+        }
 
       loff += 256 / d;
     }
@@ -2699,9 +2708,13 @@ __lnp_tbox_check_z345 (uint8_t hash[32], polyvec_t z3, polyvec_t z4, polyvec_t z
   polyvec_mod (tbeta, tbeta);
   polyvec_redp (tbeta, tbeta);
 
-  polyvec_get_subvec (tbeta2, tB, l + loff + 256 / d + 1, 1, 1);
-  polyvec_mod (tbeta2, tbeta2);
-  polyvec_redp (tbeta2, tbeta2);
+  /* C2.1c-2: tbeta2 exists only with a second ARP */
+  if (add_ARP > 0)
+    {
+      polyvec_get_subvec (tbeta2, tB, l + loff + 256 / d + 1, 1, 1);
+      polyvec_mod (tbeta2, tbeta2);
+      polyvec_redp (tbeta2, tbeta2);
+    }
 
   /* check  bounds */
 
@@ -5943,7 +5956,9 @@ __lnp_hash_pp_and_statement (__lnp_state_t state, uint8_t hash[32])
   shake128_absorb (hstate, state->ppseed, 32);
   if (nprime > 0)
     shake128_absorb (hstate, state->hash_arp, 32);
-  if (add_tbox_para->ring_off)
+  if (add_tbox_para->ring_off && (add_tbox_para->rel_flags & REL_NO_DEC))
+    shake128_absorb (hstate, lether_ctx, 32);
+  else if (add_tbox_para->ring_off)
     __lnp_absorb_ctx_and_dec (hstate, params);
   shake128_squeeze (hstate, hash, 32);
   shake128_clear (hstate);
@@ -6116,6 +6131,11 @@ _lin_prover_prove (lin_prover_state_t state__, uint8_t *proof, size_t *len,
                    linparam->Ps_nrows, state->Ds, state->Dm, state->u,
                    seedsubproto, params, add_param);
   
+  /* C2.1c-2: without a second ARP the proof has no z5; its encoded slot
+     is all zeros, and the verifier refuses any other value */
+  if (add_param->add_ARP == 0)
+    polyvec_set_zero (state->z5);
+
   /* encode commitment and proof */
   lnp_tbox_encproof (proof, &prooflen, state->tA1, state->tB, state->h,
                      state->c, state->z1, state->z21, state->hint, state->z3,
@@ -6150,6 +6170,18 @@ _lin_verifier_verify (lin_verifier_state_t state__, const uint8_t *proof,
     printf("*******error 1 \n");
     goto ret;
   }
+  if (add_param->add_ARP == 0)
+    {
+      /* C2.1c-2: no second ARP, so the z5 slot must be all zeros (the
+         proof bytes then have one encoding) */
+      INT_T (z5l2, 2 * tbox->ring->q->nlimbs);
+      polyvec_l2sqr (z5l2, state->z5);
+      if (!int_eqzero (z5l2))
+        {
+          b = 0;
+          goto ret;
+        }
+    }
 
   /* reduce inputs XXX required ? */
   // XXX hint
@@ -6286,26 +6318,32 @@ _lin_set_statement_A (_lin_state_t state, polymat_t A)
   if (A->ring->d == 64 || A->ring->d == 128)
     polymat_fromcrt (A);
 
-  polymat_alloc (Ds_, Rprime, nrows - nfixed, params->ns1_indices);
   if (l > 0)
     polymat_alloc (Dm_, Rprime, nrows, params->nm_indices);
 
-  polymat_get_submat (Avar, A, nfixed, 0, nrows - nfixed,
-                      polymat_get_ncols (A), 1, 1);
-  for (i = 0; i < params->ns1_indices; i++)
+  /* C2.1c-2: a relation whose rows are all fixed (A^T only) has no
+     variable rows */
+  if (nrows > nfixed)
     {
-      polymat_get_col (src, Avar, params->s1_indices[i]);
-      polymat_get_col (dst, Ds_, i);
-      polyvec_set (dst, src);
-    }
+      polymat_alloc (Ds_, Rprime, nrows - nfixed, params->ns1_indices);
+      polymat_get_submat (Avar, A, nfixed, 0, nrows - nfixed,
+                          polymat_get_ncols (A), 1, 1);
+      for (i = 0; i < params->ns1_indices; i++)
+        {
+          polymat_get_col (src, Avar, params->s1_indices[i]);
+          polymat_get_col (dst, Ds_, i);
+          polyvec_set (dst, src);
+        }
 
-  polymat_get_submat (Dsvar, state->Ds, nfixed, 0,
-                      polymat_get_nrows (state->Ds) - nfixed,
-                      polymat_get_ncols (state->Ds), 1, 1);
-  lin_toisoring (Dsvar, NULL, Ds_, NULL);
-  // polymat_scale (state->Ds, state->params->pinv, state->Ds);
-  polymat_mod (Dsvar, Dsvar);
-  polymat_redc (Dsvar, Dsvar);
+      polymat_get_submat (Dsvar, state->Ds, nfixed, 0,
+                          polymat_get_nrows (state->Ds) - nfixed,
+                          polymat_get_ncols (state->Ds), 1, 1);
+      lin_toisoring (Dsvar, NULL, Ds_, NULL);
+      // polymat_scale (state->Ds, state->params->pinv, state->Ds);
+      polymat_mod (Dsvar, Dsvar);
+      polymat_redc (Dsvar, Dsvar);
+      polymat_free (Ds_);
+    }
   if (nfixed > 0)
     {
       polymat_get_submat (Dsdst, state->Ds, 0, 0, nfixed,
@@ -6330,7 +6368,6 @@ _lin_set_statement_A (_lin_state_t state, polymat_t A)
 
   if (l > 0)
     polymat_free (Dm_);
-  polymat_free (Ds_);
 }
 
 static void

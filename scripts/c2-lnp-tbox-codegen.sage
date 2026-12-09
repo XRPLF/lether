@@ -144,9 +144,19 @@ if not 'ring_off' in globals():
     ring_off = 0
 if not 'sk_index' in globals():
     sk_index = 0
+# C2.1c-2: rel_flags (REL_NO_DEC 1, REL_NO_RANGE 2) is written only when it
+# is not 0, so the params.h of Send stays byte-identical.
+rel_flags_init = f", {rel_flags}" if ('rel_flags' in globals() and rel_flags) else ""
 alpha4 = mp.sqrt((n_cols + m_rows) * d * (r_stddev*1.6)**2 )
+# C2.1c-2: a relation without an encryption (ConvertBack, Clawback,
+# register) proves only ||A^T sk - pk||, with a binary error, and sets
+# alpha4_override; it has no second ARP, so alpha5 has no terms.
+if 'alpha4_override' in globals():
+    alpha4 = mpf(alpha4_override)
 
 alpha5 = mp.sqrt(num_rec * d * (y_stddev*1.6)**2 + n_prime  * d * (m_rows*d/2)**2)
+if alpha5 == 0:
+    alpha5 = 1
 
 # number of repetitions for boosting soundness, we assume lambda is even
 lmbda = 2 * ceil(KAPPA/(2*log2q1_))
@@ -254,9 +264,26 @@ while True:       # searching for right gamma
 
 # Find exact values for q, q1 and gamma:
 done = false
+# C2.1c-2: every C2 relation proves over the mmPKE modulus, so a relation
+# may fix q (q_fixed). gamma is then the smallest even divisor of q - 1 in
+# (4/5 gamma, gamma], as the search below picks it, or else the largest even
+# divisor of q - 1 below gamma: a smaller gamma drops fewer bits of w and
+# makes Bound() smaller, so the MSIS check above still holds.
+if 'q_fixed' in globals() and n_div == 1:
+    q1 = q_fixed
+    q = q1
+    Div_q = divisors(q - 1)
+    cand = [i for i in Div_q if gamma * 4 / 5 < i and i <= gamma and is_even(i)]
+    if cand:
+        gamma = cand[0]
+    else:
+        gamma = max(i for i in Div_q if i <= gamma and is_even(i))
+        print(f"note: q fixed at {q}; gamma lowered to {gamma}", file=sys.stderr)
+    done = True
 # q1 = 2L+1 mod 4L
-q1 = ceil((2 ** log2q1_)/(4*L)) * 4*L + 2*L+1
-q1 -= 4*L
+if not done:
+    q1 = ceil((2 ** log2q1_)/(4*L)) * 4*L + 2*L+1
+    q1 -= 4*L
 while done == False:
     q1 += 4*L
     while is_prime(q1) == False:
@@ -548,7 +575,7 @@ static const abdlop_params_t {name}_quad_eval_ = {{{{ {name}_ring, {name}_dcomp,
 static const abdlop_params_t {name}_quad_many_ = {{{{ {name}_ring, {name}_dcomp, {m1 + Z}, {m2}, {l + 256/d * num_norm + 1 + lmbda/2 + add_ARP * (256/d + 1)}, {1}, {kmsis}, {name}_Bsq, {nu}, {omega}, {omega_bits}, {eta}, {rejs1}, {log2stdev1}, {name}_scM1, {name}_stdev1sq, {rejs2}, {log2stdev2}, {name}_scM2, {name}_stdev2sq}}}};
 static const lnp_quad_eval_params_t {name}_quad_eval = {{{{ {name}_quad_eval_, {name}_quad_many_, {lmbda}}}}};
 static const lnp_tbox_params_t {name} = {{{{ {name}_tbox, {name}_quad_eval, {nbin}, {name}_n, {nprime}, {Z}, {nex}, {rejs3}, {log2stdev3}, {name}_scM3, {name}_stdev3sq, {rejs4}, {log2stdev4}, {name}_scM4, {name}_stdev4sq, {name}_Bz3sqr, {name}_Bz4, &{name}_l2Bsq[0], {name}_inv4, {int(ceil(proof_bits / 8))}UL }}}};
-static const add_lnp_tbox_params_t add_tbox_para = {{{{{lambda2}, {m_rows}, {n_cols}, {length}, {length2}, {add_ARP}, {bit_proof}, {num_rec }, {bit_index}, {bit_length}, {mes_index}, {mp_index}, {bin_h_index}, {bin_m_index}, {-1 * eval_t * (2**balance_range - 1)}, {beta_m}, {bin_bal_index}, {balance_range}, {rejs5}, {log2stdev5}, {name}_scM5, {name}_stdev5sq,  {name}_Bz5, {ring_off}, {sk_index} }}}};
+static const add_lnp_tbox_params_t add_tbox_para = {{{{{lambda2}, {m_rows}, {n_cols}, {length}, {length2}, {add_ARP}, {bit_proof}, {num_rec }, {bit_index}, {bit_length}, {mes_index}, {mp_index}, {bin_h_index}, {bin_m_index}, {-1 * eval_t * (2**balance_range - 1)}, {beta_m}, {bin_bal_index}, {balance_range}, {rejs5}, {log2stdev5}, {name}_scM5, {name}_stdev5sq,  {name}_Bz5, {ring_off}, {sk_index}{rel_flags_init} }}}};
 """
 
 printc(out)

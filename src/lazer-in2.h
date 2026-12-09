@@ -596,7 +596,12 @@ typedef struct
      artifact's ring relation unchanged. */
   const unsigned int ring_off;
   const unsigned int sk_index;
+  /* C2.1c-2: parts of the ring_off relation that are absent (REL_NO_*);
+     0, the value of every earlier params.h, keeps the Send relation */
+  const unsigned int rel_flags;
 } add_lnp_tbox_params_struct;
+#define REL_NO_DEC 1   /* no verifiable decryption equation */
+#define REL_NO_RANGE 2 /* no balance range equation */
 typedef add_lnp_tbox_params_struct add_lnp_tbox_params_t[1];
 typedef const add_lnp_tbox_params_struct *add_lnp_tbox_params_srcptr;
 
