@@ -2892,8 +2892,11 @@ int_mod_XXX_hexl (const int_t a, crtcoeff_t m)
   limb_t d1, d2, r;
   int k;
 
-  r = 0;
-  for (k = a->nlimbs - 1; k >= 0; k--)
+  /* top limb: the remainder before it is 0, so a 64-bit division gives the
+     same r as the 128-bit one below (0 < m < 2^63) */
+  k = a->nlimbs - 1;
+  r = a->limbs[k] % (limb_t)m;
+  for (k = k - 1; k >= 0; k--)
     {
       d1 = r;
       d2 = a->limbs[k];

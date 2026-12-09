@@ -4037,6 +4037,17 @@ ___schwartz_zippel_accumulate_range (
 
 
 
+/* svR % sq in C's remainder (sign of svR). When |svR| < 2^63 (small), the
+   64-bit remainder is the same value as the 128-bit one, without the
+   128-bit division. */
+static inline int64_t
+svR_mod (__int128 v, limb_t sq, int small)
+{
+  if (small)
+    return (int64_t)v % (int64_t)sq;
+  return (int64_t)(v % sq);
+}
+
 static void
 ___schwartz_zippel_accumulate_z4 (
     spolymat_ptr R2i[], spolyvec_ptr r1i[], poly_ptr r0i[],
@@ -4135,6 +4146,8 @@ ___schwartz_zippel_accumulate_z4 (
   if (Rq->q->nlimbs == 1 && 1) // XXX add condition on q
     {
       const limb_t sq = Rq->q->limbs[0];
+      /* each svR is a sum of 256 terms schal * (+-1) with |schal| < q */
+      const int small = Rq->log2q + 8 < 63;
       __int128 svR[lambda * nprime * d];
       __int128 *sacc;
       int64_t schal;
@@ -4172,7 +4185,7 @@ ___schwartz_zippel_accumulate_z4 (
           for (j = 0; j < nprime * d; j++)
             {
               coeff2 = intmat_get_elem (vR_, k, j); // XXX correct
-              int_set_i64 (coeff2, svR[(k * nprime * d) + j] % sq);
+              int_set_i64 (coeff2, svR_mod (svR[(k * nprime * d) + j], sq, small));
             }
         }
     }
@@ -4521,6 +4534,8 @@ ___schwartz_zippel_accumulate_z5 (
   if (Rq->q->nlimbs == 1 && 1) // XXX add condition on q
     {
       const limb_t sq = Rq->q->limbs[0];
+      /* each svR is a sum of 256 terms schal * (+-1) with |schal| < q */
+      const int small = Rq->log2q + 8 < 63;
       __int128 svR[lambda * nprime * d];
       __int128 *sacc;
       int64_t schal;
@@ -4558,7 +4573,7 @@ ___schwartz_zippel_accumulate_z5 (
           for (j = 0; j < nprime * d; j++)
             {
               coeff2 = intmat_get_elem (vR_, k, j); // XXX correct
-              int_set_i64 (coeff2, svR[(k * nprime * d) + j] % sq);
+              int_set_i64 (coeff2, svR_mod (svR[(k * nprime * d) + j], sq, small));
             }
         }
     }
@@ -4903,6 +4918,8 @@ ___schwartz_zippel_accumulate_z3 (
   if (Rq->q->nlimbs == 1 && 1) // XXX add condition on q
     {
       const limb_t sq = Rq->q->limbs[0];
+      /* each svR is a sum of 256 terms schal * (+-1) with |schal| < q */
+      const int small = Rq->log2q + 8 < 63;
       __int128 svR[lambda * nex * d];
       __int128 *sacc;
       int64_t schal;
@@ -4940,7 +4957,7 @@ ___schwartz_zippel_accumulate_z3 (
           for (j = 0; j < nex * d; j++)
             {
               coeff2 = intmat_get_elem (vR_, k, j); // XXX correct
-              int_set_i64 (coeff2, svR[(k * nex * d) + j] % sq);
+              int_set_i64 (coeff2, svR_mod (svR[(k * nex * d) + j], sq, small));
             }
         }
     }
