@@ -60,3 +60,4 @@ docs/build/*
 
 python/_cstruc_ffi.c
 *.tar.gz
+build/
