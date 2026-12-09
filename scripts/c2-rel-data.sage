@@ -4,7 +4,8 @@
 # c2-send-data.sage. Each relation's equations are checked over R_q before
 # data.h is written.
 #
-# Usage: sage c2-rel-data.sage <relation> <out data.h> <seed>
+# Usage: sage c2-rel-data.sage <relation> <out data.h> <seed> [q m n t]
+#   q m n t default to log q 46: 70368744177829 30 26 68
 #   relation: convertback | clawback | register | refresh | convert
 #
 # Encodings (as c2-send-data.sage and the plan's change 2):
@@ -23,12 +24,12 @@ seed = int(sys.argv[3])
 random.seed(seed)
 set_random_seed(seed)
 
-q = 70368744177829
+q = int(sys.argv[4]) if len(sys.argv) > 4 else 70368744177829
 d = 64
-m = 30
-n = 26
+m = int(sys.argv[5]) if len(sys.argv) > 5 else 30
+n = int(sys.argv[6]) if len(sys.argv) > 6 else 26
 k_bits = 32
-eval_t = 68
+eval_t = int(sys.argv[7]) if len(sys.argv) > 7 else 68
 
 # c2-mmpke-params.sage at log q 46: the Gaussian parameters of r and y.
 # sigma (binary secret, the script's gaussian_parameter_for_binary_secret
@@ -328,7 +329,8 @@ elif rel == "convert":
     notes.append(f"convert: amount {value(a_bits, 0)}, beta0 {beta0}, beta1 {beta1}, "
                  f"sigma_0 {float(sigma_0):.3f}, sigma_1 {float(sigma_1):.3f}, stddev_0 {r_sd:.3f}, stddev_1 {y_sd:.3f}")
     notes.append(f"convert: largest |coefficient| of (r, e_u) {max(abs(v) for v in flat(r) + flat(e_u))}, of y {max(abs(v) for v in flat(y))}")
-    extra = f"#define CONV_N {N}\n#define CONV_BETA0 {beta0}LL\n#define CONV_BETA1 {beta1}LL\n#define CONV_DELTA {DELTA}LL\n"
+    extra = (f"#define CONV_N {N}\n#define CONV_BETA0 {beta0}LL\n#define CONV_BETA1 {beta1}LL\n#define CONV_DELTA {DELTA}LL\n"
+             f"#define CONV_Q {q}LL\n#define CONV_M {m}\n#define CONV_NR {n}\n")
 else:
     print(f"unknown relation {rel}", file=sys.stderr)
     sys.exit(2)
@@ -353,4 +355,4 @@ print(f"wrote {out_path}")
 for nl in notes:
     print(nl)
 _, _, r3, y3 = gauss_params(3)
-print(f"check: stddev_0 {r3:.3f} and stddev_1 at N = 3 {y3:.3f} (send-n3.sage: 6.364, 5279.217)")
+print(f"check: stddev_0 {r3:.3f} and stddev_1 at N = 3 {y3:.3f} (at m {m}, n {n})")

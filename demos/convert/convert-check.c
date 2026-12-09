@@ -20,9 +20,15 @@
 #include <time.h>
 
 #define D 64
+#ifdef CONV_M /* from data.h (c2-rel-data.sage) */
+#define M CONV_M
+#define N_ CONV_NR
+#define Q CONV_Q
+#else
 #define M 30
 #define N_ 26
 #define Q 70368744177829LL
+#endif
 
 typedef int64_t poly[D];
 

@@ -43,8 +43,11 @@ if not 'y_stddev' in globals():
 
 n_prime = 0
 
-q_target_log2 = 46
-q_ = 70368744177829          # the mmPKE prime; the tbox codegen picks it for Send
+# log q 46 by default; the log q 43 scripts (C2.1c-2 step 4) set both
+if not 'q_target_log2' in globals():
+    q_target_log2 = 46
+if not 'q_' in globals():
+    q_ = 70368744177829      # the mmPKE prime; the tbox codegen picks it for Send
 q_fixed = q_
 
 has_mp = 1 if (has_enc and enc_col == 'mp') else 0
